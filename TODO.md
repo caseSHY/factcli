@@ -84,9 +84,10 @@
     中途失败会回滚已替换文件，避免“只写了一部分目标文件”。
 20. **权限位**：原子写保留原文件权限位；文件不存在时使用 0644。
 21. **规模红线未达标**：TASK §8.5 上限 1200 行（预期 600–900）。
-    `0.0.3.a` 实测 4887 行（含注释与空行；逻辑行 3978，不含 `*_test.go`），
-    其中中文注释约 600 行。TASK 红线未达成；经用户确认“完整实现优先”，在此记录。
-    不建议为行数牺牲行为，后续可按 [docs/ROADMAP.md](docs/ROADMAP.md) 逐步重构。
+    `0.0.4.a` 实测 5018 行（含注释与空行；逻辑行 4072，不含 `*_test.go`），
+    38 个实现文件 / 12 个包，其中中文注释约 600 行。TASK 红线未达成；
+    经用户确认“完整实现优先”，在此记录。`0.0.4.a` 不做功能扩展，只做结构/复杂度/工程治理，
+    详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 22. **事实文件的 BOM / CRLF**：JSON5 读取允许 BOM 与任意换行；写回统一为规范形
     （UTF-8 无 BOM、LF、结尾换行）。严格 JSON 且无 BOM 的配置走 `json.Valid` 快路径，
     跳过 JSON5 归一化，与旧版解析性能持平。
@@ -95,7 +96,10 @@
 
 ## C. 尚未实现 / 后续可做
 
-后续按 [docs/ROADMAP.md](docs/ROADMAP.md) 的顺序推进（0.0.4.a → 0.0.5.a）：
+**当前处于功能冻结**：只允许结构、复杂度与工程治理改动，不新增命令/标志/行为；
+以下功能项需明确需求批准后才会排期，见 [docs/ROADMAP.md](docs/ROADMAP.md)：
+
+-（功能项，待批准）
 
 - **多事实文件**：`--config` 一次只能一个；无跨文件聚合报告与跨文件位置冲突检测。
 - **维护命令不保留事实文件注释**：规范形重写会丢弃手写注释（读取支持注释）。
@@ -109,7 +113,7 @@
 - DESIGN §15 的“真实仓库人工验收”未执行；27 个黄金用例（含 TASK 规定 12 项）+ 42 个
   单元/模糊测试函数 + 手工端到端已验证。
 - 值形如密钥的拒绝只覆盖 TASK 列出的模式，不做熵检测。
-- 性能基准为合成用例；同文件多 Target 仍会重复扫描文件（大批量时可再优化）。
+- 性能基准为合成用例；同文件多 Target 仍会重复扫描文件（每条 Target 定位一次，属定位器语义）。
 - 模块路径仍为 `module facts`，不支持 `go install github.com/caseSHY/factcli/...@version`。
 
 ---
@@ -165,3 +169,24 @@
 
 保留的取舍：没有为基准引入缓存（文件内容、解析后的 path）——它们会带来失效与正确性负担；
 不做 AST/索引；不把 `json5` 拆成更多包。
+
+---
+
+## F. 0.0.4.a 结构与复杂度治理记录（功能冻结）
+
+无行为变化的重构，27 个黄金用例与全部单元/模糊测试保持通过。
+
+1. **包内拆分**：`json5` → `json5.go`/`scan.go`/`normalize.go`；
+   `check` → `engine.go`/`file.go`/`protection.go`/`values.go`；
+   `cli` → `commands.go`/`repo.go`/`check.go`/`helpers.go`/`getlist.go`/`setunset.go`/`attach.go`；
+   `report` → `json.go`/`describe.go`/`maintenance.go`/`text.go`。单文件职责单一。
+2. **依赖方向核查**：新增 `internal/archtest`，用 go/parser 静态校验包依赖规则，
+   随 `go test ./...` 与 CI 执行；禁止实现包反向依赖 `cli`/`cmd/facts`。
+3. **时间/空间复杂度**：
+   - pattern 定位 suffix 缺失即结束，最坏情况由 O(n²) 变为 O(n)（1 MiB 用例约 15 µs）；
+   - check 按文件分组并即时释放内容，空间上界 O(最大单文件 + Slot)，白盒测试核查；
+   - 构造器/执行分离（`newEngine`/`run`），便于测试与空间核查；
+   - 新增定位器/大文件基准，`make bench` 可复现。
+4. **工程核查**：`make arch`/`make bench`、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+   记录依赖规则、文件布局、复杂度表与 verification controls；CONTRIBUTING 明确功能冻结与架构约束。
+5. **行为不变声明**：0.0.4.a 无命令/标志/错误码/JSON 字段/文本措辞变化；版本仅 x 位从 3→4。

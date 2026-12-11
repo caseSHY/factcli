@@ -17,6 +17,8 @@ make test       # 单元测试 + testdata 黄金用例
 make race       # 竞态检测
 make fuzz       # JSON5/定位器模糊测试（各 10s）
 make cover      # 覆盖率
+make bench      # 复杂度/性能基线（check 与定位器）
+make arch       # 内部包依赖方向核查
 make build      # dist/facts
 make cross      # 四平台交叉编译
 make verify     # 校验版本注入
@@ -46,6 +48,9 @@ make verify     # 校验版本注入
 
 ## 代码约定
 
+- 架构、依赖方向与复杂度边界见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；
+  新增 import/文件拆分前先运行 `make arch`。
+- 功能冻结：不新增功能；只做结构、复杂度与工程治理改动，行为变化必须有需求批准。
 - 注释使用中文（导出符号 doc 以符号名开头），复杂逻辑必须有中文说明。
 - 不新增第三方依赖、不新增命令；命令/标志/错误码/JSON 字段只增不删。
 - 不修改测试来放宽断言（除非需求明确变更并更新文档）。

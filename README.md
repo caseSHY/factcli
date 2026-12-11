@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.3.a`（版本策略见下）。
+版本：`0.0.4.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.3.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.4.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -192,7 +192,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.3.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.4.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -229,6 +229,8 @@ make vet        # go vet ./...
 make test       # go test ./...（黄金用例 + 单元测试）
 make race       # 竞态检测
 make fuzz       # JSON5/定位器模糊测试
+make arch       # 内部包依赖方向核查
+make bench      # 复杂度/性能基线
 make cross      # 4 平台交叉编译
 make verify     # 校验 describe --json 版本与 ldflags 注入一致
 ```
@@ -238,17 +240,25 @@ make verify     # 校验 describe --json 版本与 ldflags 注入一致
 
 | 基准 | 结果 |
 |---|---|
-| 完整判定 `BenchmarkCheck` | ≈ 1.59 ms/op，284 KB/op，3.4k allocs/op |
-| 配置加载 `BenchmarkConfigLoad` | ≈ 0.79 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
+| 完整判定 `BenchmarkCheck`（50 文件 / 500 Slot） | ≈ 1.58 ms/op，351 KB/op，3.6k allocs/op |
+| 配置加载 `BenchmarkConfigLoad`（500 Target） | ≈ 0.76 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
+| JSON 路径定位（1 MiB） | ≈ 0.95 ms，约 1.1 GB/s，2 次分配 |
+| marker 定位（8 KiB） | ≈ 277 ns |
+| pattern 最坏情况（1 MiB 大量前缀、无 suffix） | ≈ 15 µs（O(n) 扫描） |
 | CLI `facts check --json`（含进程启动，500 Slot） | ≈ 6.5 ms |
 | CLI `facts describe --json` | ≈ 3.9 ms |
 
 实现要点：单次字节区间定位、不建 AST；JSON5 引擎同时服务定位与配置解析；严格 JSON
-配置跳过归一化；文件只打开一次、符号链接目录解析缓存；仅 drift 文件计算哈希。
+配置跳过归一化；文件只打开一次、符号链接目录解析缓存；仅 drift 文件计算哈希；
+check 逐文件处理并及时释放文件内容（空间上界 O(最大文件 + Slot)）；pattern 定位线性扫描。
+复杂度与空间边界见 [架构与复杂度说明](docs/ARCHITECTURE.md)。
 
 模块 `go.mod` 无任何 `require`；Go 1.22+。
 
 ### 工程质量
+
+**当前阶段功能冻结**：只做结构、复杂度与工程治理，不新增命令/标志/行为。
+架构、依赖方向与复杂度边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 - 版本号唯一来源 `internal/version/version.go`；Makefile、测试、CI、release 均从它或 tag 派生。
 - CI：Go 1.22 + stable 双版本 vet/test、`-race`、JSON5/定位器 fuzz、四平台交叉编译；
@@ -280,8 +290,8 @@ docs/               设计文档、用户手册、早期原型
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.3.a`）。发布后**只允许修改 `x` 位的数字**：
-`0.0.1.a` → `0.0.2.a` → `0.0.3.a` → `0.0.4.a`。
+版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**：
+`0.0.1.a` → `0.0.2.a` → `0.0.3.a` → `0.0.4.a` → `0.0.5.a`。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
 发布 tag 与二进制注入版本相同。版本号唯一来源是 `internal/version/version.go`，
@@ -293,6 +303,7 @@ docs/               设计文档、用户手册、早期原型
 - [English README](README.en.md)
 - [设计文档 2.0](docs/DESIGN.md)
 - [实现任务书](docs/TASK.md)
+- [架构与复杂度说明](docs/ARCHITECTURE.md)
 - [已知偏差与实现决定](TODO.md)
 - [路线图](docs/ROADMAP.md)
 - [示例仓库](examples/basic)

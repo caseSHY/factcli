@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.3.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.4.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -91,7 +91,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.3.a" \
+  -ldflags "-s -w -X main.version=0.0.4.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -436,7 +436,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.3.a",
+{"schema":1,"tool":"facts","version":"0.0.4.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -589,7 +589,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.3.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.4.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -607,7 +607,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.3.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.4.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -762,8 +762,11 @@ factcli 与 GAF 的关系：**GAF 决定应该做什么，Agent 决定如何理�
 
 | 基准 | 结果 |
 |---|---|
-| `BenchmarkCheck`（完整判定） | ≈ 1.59 ms/op，284 KB/op，3.4k allocs/op |
-| `BenchmarkConfigLoad`（500 Target 配置） | ≈ 0.79 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
+| `BenchmarkCheck`（50 文件 / 500 Slot） | ≈ 1.58 ms/op，351 KB/op，3.6k allocs/op |
+| `BenchmarkConfigLoad`（500 Target 配置） | ≈ 0.76 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
+| JSON 路径定位（1 MiB 文件） | ≈ 0.95 ms，2 次分配 |
+| marker 定位（8 KiB 文本） | ≈ 277 ns |
+| pattern 最坏情况（1 MiB、大量前缀无 suffix） | ≈ 15 µs，O(n) 线性 |
 | CLI `facts check --json`（含进程启动） | ≈ 6.5 ms（中位数 20 次） |
 | CLI `facts describe --json` | ≈ 3.9 ms |
 
@@ -783,7 +786,9 @@ make race fuzz        # 竞态检测 + 模糊测试
 - 严格 JSON 配置跳过 JSON5 归一化（`json.Valid` 快路径）；
 - 每个文件只打开一次，符号链接目录解析结果按目录缓存；
 - 只有 drift 文件在需要时计算 sha256；
-- 零第三方依赖，单静态二进制。
+- 零第三方依赖，单静态二进制；
+- `check` 逐文件处理并及时释放文件内容，空间上界为 O(最大单文件 + Slot 数)；
+- 完整依赖方向、文件布局与复杂度表见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
 
 ---
 
@@ -828,10 +833,10 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.3.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**：
 
 ```
-0.0.1.a → 0.0.2.a → 0.0.3.a → 0.0.4.a ...
+0.0.1.a → 0.0.2.a → 0.0.3.a → 0.0.4.a → 0.0.5.a ...
 ```
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

@@ -77,3 +77,46 @@ func BenchmarkConfigLoad(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkCheckLargeFiles 用于观察判定过程的空间复杂度：
+// 每个文件都很大时，引擎不应把所有文件内容同时留在内存里。
+func BenchmarkCheckLargeFiles(b *testing.B) {
+	const files = 8
+	const size = 256 << 10
+	root := b.TempDir()
+	cfg := &config.Config{Version: 1, Facts: map[string]model.Value{"app.version": model.String("2.4.0")}}
+	payload := make([]byte, size)
+	for i := range payload {
+		payload[i] = 'x'
+	}
+	for i := 0; i < files; i++ {
+		rel := fmt.Sprintf("big/%02d.json", i)
+		// 构造一个大 JSON：前面填充一个长字符串，末尾放受管字段。
+		var buf []byte
+		buf = append(buf, `{"pad":"`...)
+		buf = append(buf, payload...)
+		buf = append(buf, `","version":"2.4.0"}`...)
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(path, buf, 0o644); err != nil {
+			b.Fatal(err)
+		}
+		cfg.Targets = append(cfg.Targets, model.Target{Fact: "app.version", File: rel, Format: model.FormatJSON, Path: "version"})
+	}
+	if err := os.WriteFile(filepath.Join(root, "facts.json"), config.MarshalCanonical(cfg), 0o644); err != nil {
+		b.Fatal(err)
+	}
+	loaded, err := config.LoadFile(filepath.Join(root, "facts.json"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := check.Run(root, loaded, check.Options{}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

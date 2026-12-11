@@ -90,7 +90,7 @@ func ValidateValue(v model.Value) error {
 }
 
 // ValidateTarget 校验单个目标与配置的一致性：事实存在、文件路径安全、
-// 格式与 path/marker/pattern 字段组合合法。
+// 格式与 path/pattern 字段组合合法。
 func ValidateTarget(c *Config, t model.Target) error {
 	if t.Fact == "" {
 		return errors.New("缺少 fact")
@@ -109,20 +109,8 @@ func ValidateTarget(c *Config, t model.Target) error {
 		if err := locate.ValidatePath(t.Path); err != nil {
 			return fmt.Errorf("path %q 非法: %v", t.Path, err)
 		}
-		if t.Pattern != "" || t.MarkerSet {
-			return errors.New("json/json5 目标不能带 pattern / marker 字段")
-		}
-	case model.FormatMarker:
-		if t.Path != "" || t.Pattern != "" {
-			return errors.New("marker 目标不能带 path / pattern 字段")
-		}
-		name := t.MarkerName()
-		if err := validateMarkerName(name); err != nil {
-			return err
-		}
-		// marker 值中不能包含闭合标记，否则 append/写入会制造“标记不成对”的坏文件。
-		if v, ok := c.Facts[t.Fact]; ok && v.Kind == model.KindString && strings.Contains(v.Str, "[/"+name+"]") {
-			return fmt.Errorf("事实值包含标记闭合符 [/%s]，会破坏 marker 语法", name)
+		if t.Pattern != "" {
+			return errors.New("json/json5 目标不能带 pattern 字段")
 		}
 	case model.FormatPattern:
 		if t.Pattern == "" {
@@ -134,12 +122,12 @@ func ValidateTarget(c *Config, t model.Target) error {
 		if len(t.Pattern) > 256 {
 			return errors.New("pattern 长度不得超过 256 字符")
 		}
-		if t.Path != "" || t.MarkerSet {
-			return errors.New("pattern 目标不能带 path / marker 字段")
+		if t.Path != "" {
+			return errors.New("pattern 目标不能带 path 字段")
 		}
 	case model.FormatInline:
-		if t.Path != "" || t.Pattern != "" || t.MarkerSet {
-			return errors.New("inline 目标不能带 path / pattern / marker 字段")
+		if t.Path != "" || t.Pattern != "" {
+			return errors.New("inline 目标不能带 path / pattern 字段")
 		}
 		if t.EncodeSet && t.Encode != model.EncodeRaw {
 			return errors.New("inline 目标只支持 encode raw")
@@ -173,17 +161,6 @@ func validateFilePath(p string) error {
 	clean := path.Clean(p)
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return errors.New("file 不能越出仓库根")
-	}
-	return nil
-}
-
-// validateMarkerName 校验 marker 名不含会破坏标记语法的字符。
-func validateMarkerName(name string) error {
-	if name == "" {
-		return errors.New("marker 名字不能为空")
-	}
-	if strings.ContainsAny(name, "[]\r\n") {
-		return errors.New("marker 名字不能包含 '[' ']' 或换行")
 	}
 	return nil
 }

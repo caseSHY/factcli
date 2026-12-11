@@ -7,6 +7,6 @@
   },
   // 已有 README 登记
   targets: [
-    { fact: 'app.version', file: 'README.md', format: 'marker' }, // README 行尾注释
+    { fact: 'app.version', file: 'README.md', format: 'inline' }, // README 行尾注释
   ],
 }

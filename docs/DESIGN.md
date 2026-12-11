@@ -1,3 +1,5 @@
+> 注意：0.0.9.a 已移除 marker 定位器；当前实现以 [USER_GUIDE.md](USER_GUIDE.md) 为准，本文中 marker 相关内容仅作历史记录。
+
 # facts — 文件标准内容统一工具 · 设计文档
 
 | 项目 | 内容 |

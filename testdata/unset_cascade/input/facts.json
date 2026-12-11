@@ -6,6 +6,6 @@
   },
   "targets": [
     { "fact": "app.version", "file": "package.json", "format": "json", "path": "version" },
-    { "fact": "app.version", "file": "README.md", "format": "marker" }
+    { "fact": "app.version", "file": "README.md", "format": "inline" }
   ]
 }

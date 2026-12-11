@@ -58,7 +58,7 @@ func CodeOf(err error) string {
 const (
 	// BlockMissing 表示定位目标缺失（文件不存在、标记或通配符无命中）。
 	BlockMissing = "missing"
-	// BlockAmbiguous 表示定位结果不唯一或文件结构有歧义（如重复 key、标记不成对）。
+	// BlockAmbiguous 表示定位结果不唯一或文件结构有歧义（如重复 key、内联标记未闭合/跨行）。
 	BlockAmbiguous = "ambiguous"
 	// BlockTampered 表示受管区间在 HEAD 之后被人为修改，--require-clean 下拒绝覆盖。
 	BlockTampered = "tampered"

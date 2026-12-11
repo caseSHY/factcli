@@ -99,13 +99,12 @@ type rawConfig struct {
 }
 
 // rawTarget 是 target 的解码中间层；可选字段用指针记录是否显式出现，
-// 后续会转成 model.Target 的 MarkerSet / EncodeSet。
+// 后续会转成 model.Target 的 EncodeSet。
 type rawTarget struct {
 	Fact    string  `json:"fact"`
 	File    string  `json:"file"`
 	Format  string  `json:"format"`
 	Path    *string `json:"path"`
-	Marker  *string `json:"marker"`
 	Pattern *string `json:"pattern"`
 	Encode  *string `json:"encode"`
 }
@@ -158,14 +157,10 @@ func Parse(data []byte) (*Config, error) {
 	}
 	for _, rt := range raw.Targets {
 		t := model.Target{
-			Fact: rt.Fact, File: rt.File, Format: rt.Format,
-			MarkerSet: rt.Marker != nil, EncodeSet: rt.Encode != nil,
+			Fact: rt.Fact, File: rt.File, Format: rt.Format, EncodeSet: rt.Encode != nil,
 		}
 		if rt.Path != nil {
 			t.Path = *rt.Path
-		}
-		if rt.Marker != nil {
-			t.Marker = *rt.Marker
 		}
 		if rt.Pattern != nil {
 			t.Pattern = *rt.Pattern

@@ -62,13 +62,13 @@ facts list    [--files] [--json]
 facts set     <key>=<value> [--type string|number|boolean] [--dry-run] [--json]
 facts unset   <key> [--cascade] [--dry-run] [--json]
 facts attach  <file> --fact <key> [--format ...] [--path ...] [--pattern ...]
-              [--marker ...] [--replace] [--append] [--sync] [--dry-run] [--json]
+              [--replace] [--append] [--sync] [--dry-run] [--json]
 facts detach  <file> [--fact <key>] [--dry-run] [--json]
 facts describe [--json]
 ```
 
 Locators: JSON/JSON5 structural path (`app.versionName`, `string[api_base].value`),
-inline tokens (`{facts.app.version:2.4.0}`), comment markers (`<!--[app.version]-->2.4.0<!--[/app.version]-->`), and a single-wildcard
+inline tokens (`{facts.app.version:2.4.0}`) and a single-wildcard
 pattern (`APP_VERSION=*`). Locations must be unique; missing/ambiguous locations are blocked.
 
 Exit codes: `0` consistent, `1` drift, `2` blocked or configuration/argument/environment error.

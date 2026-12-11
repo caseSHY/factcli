@@ -31,69 +31,59 @@ func inferFormat(file string) (string, error) {
 	case ".json5", ".jsonc":
 		return model.FormatJSON5, nil
 	}
-	if locate.SupportsMarker(file) {
-		// 0.0.8.a 起文本类文件默认使用更易读的 inline 标记；
-		// 需要旧注释标记时显式 --format marker。
+	if locate.SupportsTextFormat(file) {
+		// 文本类文件默认使用 inline 标记。
 		return model.FormatInline, nil
 	}
 	return "", errs.New(errs.EFormat, "无法推断 %s 的格式；请给 --format 或 --pattern", file)
 }
 
 // attachArgError 校验 attach 参数与 format 的组合是否自洽。
-func attachArgError(t model.Target, appendMarker bool) error {
+func attachArgError(t model.Target, appendTarget bool) error {
 	switch t.Format {
 	case model.FormatJSON, model.FormatJSON5:
 		if t.Path == "" {
 			return errs.New(errs.EArgs, "json/json5 目标必须给 --path")
 		}
-		if t.Pattern != "" || t.MarkerSet {
-			return errs.New(errs.EArgs, "json/json5 目标不能带 --pattern / --marker")
+		if t.Pattern != "" {
+			return errs.New(errs.EArgs, "json/json5 目标不能带 --pattern")
 		}
-	case model.FormatMarker:
+	case model.FormatInline:
 		if t.Path != "" || t.Pattern != "" {
-			return errs.New(errs.EArgs, "marker 目标不能带 --path / --pattern")
+			return errs.New(errs.EArgs, "inline 目标不能带 --path / --pattern")
 		}
 	case model.FormatPattern:
 		if t.Pattern == "" {
 			return errs.New(errs.EArgs, "pattern 目标必须给 --pattern")
 		}
-		if t.Path != "" || t.MarkerSet {
-			return errs.New(errs.EArgs, "pattern 目标不能带 --path / --marker")
-		}
-	case model.FormatInline:
-		if t.Path != "" || t.Pattern != "" || t.MarkerSet {
-			return errs.New(errs.EArgs, "inline 目标不能带 --path / --pattern / --marker")
+		if t.Path != "" {
+			return errs.New(errs.EArgs, "pattern 目标不能带 --path")
 		}
 	default:
 		return errs.New(errs.EArgs, "未知 --format %q", t.Format)
 	}
-	if appendMarker && t.Format != model.FormatMarker && t.Format != model.FormatInline {
-		return errs.New(errs.EArgs, "--append 仅适用于 marker / inline 目标")
+	if appendTarget && t.Format != model.FormatInline {
+		return errs.New(errs.EArgs, "--append 仅适用于 inline 目标")
 	}
 	return nil
 }
 
 // attachHint 返回登记后仍 blocked 时的操作提示。
 func attachHint(t model.Target) string {
-	if t.Format == model.FormatMarker {
-		return "使用 --append 在文末补标记，或手工添加 [" + t.MarkerName() + "] 标记"
+	if t.Format == model.FormatInline {
+		return "手工写入 {facts." + t.Fact + ":值}，或使用 --append 在文末补标记"
 	}
 	return "检查 --path / --pattern 是否与文件内容匹配"
 }
 
-// appendTargetLine 在目标文件末尾追加一行标记（marker 或 inline），必要时先补换行，原子写回。
+// appendTargetLine 在目标文件末尾追加一行 inline 标记，必要时先补换行，原子写回。
 func appendTargetLine(root string, t model.Target, v model.Value) error {
 	abs := filepath.Join(root, filepath.FromSlash(t.File))
 	content, err := os.ReadFile(abs)
 	if err != nil {
 		return errs.New(errs.EIO, "读取 %s 失败: %v", t.File, err)
 	}
-	var line []byte
-	if t.Format == model.FormatInline {
-		line, err = locate.AppendInlineLine(t.File, t.Fact, v.RawLiteral())
-	} else {
-		line, err = locate.AppendMarkerLine(t.File, t.MarkerName(), v.RawLiteral())
-	}
+	line, err := locate.AppendInlineLine(t.File, t.Fact, v.RawLiteral())
 	if err != nil {
 		return err
 	}
@@ -111,17 +101,16 @@ func appendTargetLine(root string, t model.Target, v model.Value) error {
 	return nil
 }
 
-// runAttach 实现 attach 命令：登记一个位置，可选补 marker 并立即修复该槽位。
+// runAttach 实现 attach 命令：登记一个位置，可选补 inline 标记并立即修复该槽位。
 func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("attach")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	fact := fs.String("fact", "", "fact key")
-	formatFlag := fs.String("format", "auto", "json | json5 | inline | marker | pattern | auto")
+	formatFlag := fs.String("format", "auto", "json | json5 | inline | pattern | auto")
 	pathFlag := fs.String("path", "", "JSON path")
 	patternFlag := fs.String("pattern", "", "single-wildcard template")
-	markerFlag := fs.String("marker", "", "marker name")
 	replace := fs.Bool("replace", false, "replace an existing registration")
-	appendTarget := fs.Bool("append", false, "append a marker/inline token when missing")
+	appendTarget := fs.Bool("append", false, "append an inline token when missing")
 	afterSync := fs.Bool("sync", false, "repair this slot after registration")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
 	positionals, err := parseInterspersed(fs, args, map[string]bool{"json": true, "replace": true, "append": true, "sync": true, "dry-run": true})
@@ -150,7 +139,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 			return fail(stderr, err)
 		}
 	}
-	t := model.Target{Fact: *fact, File: file, Format: format, Path: *pathFlag, Pattern: *patternFlag, Marker: *markerFlag, MarkerSet: *markerFlag != ""}
+	t := model.Target{Fact: *fact, File: file, Format: format, Path: *pathFlag, Pattern: *patternFlag}
 	if err := attachArgError(t, *appendTarget); err != nil {
 		return fail(stderr, err)
 	}

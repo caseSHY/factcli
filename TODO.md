@@ -222,3 +222,17 @@
 - `examples/basic`、README、README.en、USER_GUIDE 示例迁移到 inline；
   marker 保留为显式 `--format marker` 的兼容定位器，既有 marker 黄金用例保留。
 - 行为变化仅限“自动推断/append 默认值”，命令、状态、退出码、配置字段未变。
+
+---
+
+## I. 0.0.9.a 移除 marker 旧格式记录
+
+按用户“未明确兼容性要求即进行破坏性升级、移除旧格式”的要求：
+
+- 删除 `marker` 定位器（locate/marker.go）、`targets[].marker` 字段、`--marker` 参数、
+  `model.FormatMarker`/`MarkerName` 及相关测试/黄金用例。
+- 旧配置含 `format: "marker"` 或 `marker` 字段时，因 `DisallowUnknownFields`/format 校验
+  直接 `E_CONFIG`，不静默忽略、不自动迁移。
+- marker 测试夹具迁移为 inline；删除冗余 `sync_marker_multi`；
+  fuzz/bench 改为 inline；schema/describe 的 formats 同步。
+- 当前定位器：json/json5/pattern/inline。

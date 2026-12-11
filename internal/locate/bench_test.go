@@ -32,10 +32,10 @@ func BenchmarkLocateJSONPath(b *testing.B) {
 	}
 }
 
-// BenchmarkLocateMarker 验证 8 KiB 文本中 marker 的线性扫描性能。
-func BenchmarkLocateMarker(b *testing.B) {
-	content := append(bytes.Repeat([]byte("line\n"), 1000), []byte("<!--[v]-->2.4.0<!--[/v]-->\n")...)
-	target := model.Target{Fact: "v", File: "README.md", Format: model.FormatMarker, Marker: "v", MarkerSet: true}
+// BenchmarkLocateInline 验证 8 KiB 文本中 inline 标记的线性扫描性能。
+func BenchmarkLocateInline(b *testing.B) {
+	content := append(bytes.Repeat([]byte("line\n"), 1000), []byte("{facts.v:2.4.0}\n")...)
+	target := model.Target{Fact: "v", File: "README.md", Format: model.FormatInline}
 	b.ReportAllocs()
 	b.SetBytes(int64(len(content)))
 	b.ResetTimer()

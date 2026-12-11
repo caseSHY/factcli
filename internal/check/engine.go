@@ -248,8 +248,8 @@ func (e *engine) evaluateFile(fi *fileInfo, t model.Target) (model.Slot, error) 
 	}
 	value := e.cfg.Facts[t.Fact]
 	equal := true
-	// marker 值允许首尾空白，比较时先 trim；raw 编码的其它格式必须逐字节一致。
-	trim := t.Format == model.FormatMarker
+	// inline 值允许首尾空白，比较时先 trim；raw 编码的其它格式必须逐字节一致。
+	trim := t.Format == model.FormatInline
 	for _, sp := range spans {
 		if !matchValue(fi.content[sp.Start:sp.End], value, t.EncodeKind(), trim) {
 			equal = false

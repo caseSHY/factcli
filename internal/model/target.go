@@ -6,8 +6,6 @@ const (
 	FormatJSON = "json"
 	// FormatJSON5 表示按 JSON5 路径定位（文件可含注释、裸 key、单引号等）。
 	FormatJSON5 = "json5"
-	// FormatMarker 表示按注释标记对定位。
-	FormatMarker = "marker"
 	// FormatPattern 表示按单通配符模板定位。
 	FormatPattern = "pattern"
 	// FormatInline 表示按内联事实标记定位：{facts.<fact-key>:<value>}。
@@ -28,28 +26,17 @@ type Target struct {
 	Fact string
 	// File 是仓库内相对路径，使用 '/' 分隔。
 	File string
-	// Format 是定位格式：json/json5/marker/pattern。
+	// Format 是定位格式：json/json5/pattern/inline。
 	Format string
 	// Path 是 json/json5 的路径表达式。
 	Path string
-	// Marker 是 marker 名字；为空时回退为 Fact。
-	Marker string
 	// Pattern 是 pattern 模板，必须恰好包含一个 '*'。
 	Pattern string
 	// Encode 是写回编码：json/raw；为空时按 Format 推断。
 	Encode string
-	// MarkerSet / EncodeSet 记录配置里是否显式出现了该可选字段，
+	// EncodeSet 记录配置里是否显式出现了 encode 字段，
 	// 用于区分“未填”与“显式填了默认值”。
-	MarkerSet bool
 	EncodeSet bool
-}
-
-// MarkerName 返回生效的 marker 名字：显式名字优先，否则用事实 key。
-func (t Target) MarkerName() string {
-	if t.Marker != "" {
-		return t.Marker
-	}
-	return t.Fact
 }
 
 // EncodeKind 返回生效的写回编码：显式指定优先，否则按格式推断
@@ -66,13 +53,11 @@ func (t Target) EncodeKind() string {
 	}
 }
 
-// Locator 返回报告中使用的稳定 locator 片段：路径、marker 名或 "pattern"。
+// Locator 返回报告中使用的稳定 locator 片段：路径、"pattern" 或 "inline:<key>"。
 func (t Target) Locator() string {
 	switch t.Format {
 	case FormatJSON, FormatJSON5:
 		return t.Path
-	case FormatMarker:
-		return t.MarkerName()
 	case FormatPattern:
 		return "pattern"
 	case FormatInline:
@@ -87,8 +72,6 @@ func (t Target) SortLocator() string {
 	switch t.Format {
 	case FormatJSON, FormatJSON5:
 		return t.Path
-	case FormatMarker:
-		return "marker:" + t.MarkerName()
 	case FormatPattern:
 		return "pattern:" + t.Pattern
 	case FormatInline:
@@ -100,8 +83,6 @@ func (t Target) SortLocator() string {
 // FileLocator 返回 list --files 中展示给人看的 locator。
 func (t Target) FileLocator() string {
 	switch t.Format {
-	case FormatMarker:
-		return t.MarkerName()
 	case FormatPattern:
 		return t.Pattern
 	case FormatInline:

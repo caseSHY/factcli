@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.8.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.9.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -91,7 +91,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.8.a" \
+  -ldflags "-s -w -X main.version=0.0.9.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -215,11 +215,10 @@ facts attach --config=build/facts.json5 package.json --fact app.version --path v
 | `facts` | 是 | 扁平映射；key 匹配 `^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$`；值只能是 string / number / bool；值不得含换行 |
 | `targets[].fact` | 是 | 必须存在于 `facts` |
 | `targets[].file` | 是 | 相对仓库根（事实文件所在目录）的路径，`/` 分隔；不得越出仓库根 |
-| `targets[].format` | 是 | `json` / `json5` / `marker` / `pattern` / `inline` |
+| `targets[].format` | 是 | `json` / `json5` / `pattern` / `inline` |
 | `targets[].path` | json/json5 必需 | 结构路径，见 §6.1 |
-| `targets[].marker` | 否 | marker 名字，默认等于 `fact` |
 | `targets[].pattern` | pattern 必需 | 恰好一个 `*`，≤ 256 字符 |
-| `targets[].encode` | 否 | `json` / `raw`；默认 json/json5→`json`，inline/marker/pattern→`raw` |
+| `targets[].encode` | 否 | `json` / `raw`；默认 json/json5→`json`，inline/pattern→`raw` |
 
 其它规则：
 
@@ -228,17 +227,16 @@ facts attach --config=build/facts.json5 package.json --fact app.version --path v
 - 事实值不能包含换行或控制字符；重复 key（严格 JSON 与 JSON5 都一样）→ `E_CONFIG`。
 - 值形似密钥（`AKIA`、`ghp_`、`gho_`、`sk-` 前缀，或包含
   `-----BEGIN ` 与 `PRIVATE KEY-----`）会被拒绝（`E_CONFIG`）。
-- `format` 与字段不匹配（如 json 目标带 `pattern`、marker 目标带 `path`）→ `E_CONFIG`。
+- `format` 与字段不匹配（如 json 目标带 `pattern`、inline 目标带 `path`）→ `E_CONFIG`。
 
 ### 4.4 定位器与编码选择
 
-每个 Target 只用一种定位方式（**路径 > inline > marker > pattern**，由 `format` 决定；文本文件默认推荐 inline，marker 兼容保留）：
+每个 Target 只用一种定位方式（**路径 > inline > pattern**，由 `format` 决定）：
 
 | format | 定位方式 | 写入编码默认值 |
 |---|---|---|
 | `json` / `json5` | 结构路径 | `json`（保留原 token 的引号风格） |
 | `inline` | 内联事实标记 `{facts.<key>:<value>}` | `raw` |
-| `marker` | 注释标记（兼容） | `raw` |
 | `pattern` | 单星通配符 | `raw` |
 
 `encode` 可显式覆盖（例如 `encode: "raw"` 表示写裸值）。
@@ -248,7 +246,7 @@ facts attach --config=build/facts.json5 package.json --fact app.version --path v
 所有维护命令共用同一 writer：读入 → 修改内存 → 校验 → 原子写回。规范形为：
 
 - `facts` 按 key 升序；
-- `targets` 按 `(file, fact, locator)` 升序，locator = `path` / `inline:<key>` / `marker:<name>` / `pattern:<template>`；
+- `targets` 按 `(file, fact, locator)` 升序，locator = `path` / `inline:<key>` / `pattern:<template>`；
 - 2 空格缩进、LF、文件结尾一个换行；
 - 输出是合法 JSON，同时也是合法 JSON5（不含注释）。
 
@@ -389,8 +387,8 @@ facts unset <key> [--cascade] [--dry-run] [--json]
 ### 5.7 `attach` — 登记文件定位关系
 
 ```
-facts attach <file> --fact <key> [--format json|json5|inline|marker|pattern|auto]
-              [--path <p>] [--pattern <t>] [--marker <name>]
+facts attach <file> --fact <key> [--format json|json5|inline|pattern|auto]
+              [--path <p>] [--pattern <t>]
               [--replace] [--append] [--sync] [--dry-run] [--json]
 ```
 
@@ -400,9 +398,8 @@ facts attach <file> --fact <key> [--format json|json5|inline|marker|pattern|auto
 | `--format` | 默认 `auto`：`.json`→json；`.json5`/`.jsonc`→json5；文本/代码扩展名→inline；否则须给 `--format pattern` 或 `--pattern`，否则 `E_FORMAT` |
 | `--path` | json/json5 必需 |
 | `--pattern` | pattern 必需 |
-| `--marker` | marker 可选，默认等于 fact key |
 | `--replace` | 同文件同 locator 已登记时覆盖；否则 `E_DUPLICATE` |
-| `--append` | marker/inline：定位不到时在文件末尾补一行标记并写入当前事实值；inline 追加行会按文件注释语法包裹（如 `<!-- {facts.app.version:2.4.0} -->`） |
+| `--append` | 仅 inline：定位不到时在文件末尾补一行内联标记并写入当前事实值；追加行会按文件注释语法包裹（如 `<!-- {facts.app.version:2.4.0} -->`） |
 | `--sync` | 登记后立即修复本次登记的 Slot |
 | `--dry-run` | 只打印配置 diff，不写事实文件、不改目标文件 |
 
@@ -415,7 +412,7 @@ facts attach .env --fact app.version --format pattern --pattern 'APP_VERSION=*'
 facts attach AppScope/app.json5 --fact app.version --path app.versionName --sync
 ```
 
-`--append` 默认追加 inline 标记，并按文件类型用注释包裹（避免破坏渲染/语法）：
+`--append` 追加 inline 标记，并按文件类型用注释包裹（避免破坏渲染/语法）：
 
 ```
 <!-- {facts.app.version:2.4.0} -->      # .md/.html/... 文件
@@ -423,10 +420,9 @@ facts attach AppScope/app.json5 --fact app.version --path app.versionName --sync
 # {facts.app.version:2.4.0}             # .py/.sh/.yaml/... 文件
 ```
 
-显式 `--format marker` 时追加旧注释标记（`<!--[app.version]-->2.4.0<!--[/app.version]-->` 等）。
 目标文件必须已存在；不以换行结尾时先补 `\n` 再追加。
-追加/立即同步后若仍未恢复为 `ok`，命令以非 0 退出；事实值包含 inline 结束符 `}` 或
-marker 闭合符时会在配置校验阶段被拒绝，避免生成坏标记。
+追加/立即同步后若仍未恢复为 `ok`，命令以非 0 退出；事实值包含 inline 结束符 `}` 时
+会在配置校验阶段被拒绝，避免生成坏标记。
 
 ### 5.8 `detach` — 移除登记
 
@@ -447,7 +443,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.8.a",
+{"schema":1,"tool":"facts","version":"0.0.9.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -457,7 +453,7 @@ facts describe [--json]
  "states":["ok","drift","blocked"],
  "blockedCodes":["missing","ambiguous","tampered","protected","encoding","too_large"],
  "errorCodes":["E_CONFIG","E_ARGS","E_NOT_FOUND","E_DUPLICATE","E_IN_USE","E_FORMAT","E_ENV","E_IO"],
- "formats":["json","json5","marker","pattern","inline"],
+ "formats":["json","json5","pattern","inline"],
  "config":{"flag":"--config","default":"facts.json5","candidates":["facts.json5","facts.json"]},
  "limits":{"maxFileBytes":2097152,"maxPatternChars":256}}
 ```
@@ -466,8 +462,10 @@ facts describe [--json]
 
 ## 6. 定位器
 
-当前有四种定位器。**文本文件中默认推荐 inline**（`{facts.<key>:<value>}`，自带 fact key、
-可读且可直接写入正文）；需要隐藏在注释中或兼容旧仓库时显式使用 marker。
+当前有三种定位器：**路径 > inline > pattern**。文本文件默认推荐 inline
+（`{facts.<key>:<value>}`，自带 fact key、可读且可直接写入正文）。
+**0.0.9.a 起移除旧 marker 注释标记**：旧配置中的 `format: marker` / `marker` 字段会报 `E_CONFIG`，
+需迁移为 inline（或 json/json5/pattern）。
 
 一个 Target 只用一种定位方式。定位只返回字节区间，**不重建文档、不重新序列化**。
 定位结果必须唯一：0 处 → `missing`；多处命中或结构歧义 → `ambiguous`；不做模糊匹配。
@@ -497,30 +495,9 @@ selector = "[" ( name | "#" index | key "=" value ) "]"
 - 扫描器只定位：跳过 `//` 与 `/* */` 注释，支持无引号 key、单引号、尾逗号、跨行值、BOM；
   字符串内的 `\"`、`\uXXXX` 不会误判边界。
 
-### 6.2 注释标记（`marker`，兼容保留）
+### 6.2 通配符（`pattern`）
 
-语法固定：`[名字]值[/名字]`，整体位于该文件类型的注释内。
-0.0.8.a 起文本文件默认推断 inline；marker 需显式 `--format marker`，用于必须隐藏标记或兼容旧配置的场景。
-
-| 扩展名 / 文件名 | 注释符 | 示例 |
-|---|---|---|
-| `.md` `.html` `.htm` `.xml` `.svg` `.vue` | `<!-- -->` | `<!--[app.version]-->2.4.0<!--[/app.version]-->` |
-| `.js` `.ts` `.ets` `.jsx` `.java` `.kt` `.rs` `.go` `.c` `.cpp` `.cs` `.swift` `.php` | `//` | `// [app.version]2.4.0[/app.version]` |
-| `.py` `.rb` `.sh` `.yaml` `.yml` `.toml` `.ini` `.conf` `.properties` `.mk` `Dockerfile` `Makefile` | `#` | `# [app.version]2.4.0[/app.version]` |
-
-- 名字默认等于 fact，可由 `targets[].marker` 覆盖。
-- **行注释标记（`//` / `#`）必须是独立注释行**：注释前缀前只能有空白，不能把标记拼在代码后面。
-  这样代码字符串里的伪标记不会被误判（HTML 风格标记支持行内写法，如 README 示例）。
-- 值不跨行；只替换值，注释符与方括号原样保留。
-- 同一名字可出现多对标记，共用同一 Slot，全部必须相等（否则 drift，`sync` 全部修正）。
-- 0 对 → `missing`；不成对/嵌套 → `ambiguous`；扩展名不在表内 → `E_FORMAT`。
-- 值两侧空白：比较前 trim，写回时保留原有前后空白。
-
-Markdown 渲染后标记不可见，这是用注释包裹的原因。
-
-### 6.3 通配符（`pattern`）
-
-模板中**恰好一个** `*`，其余为字面量；用于无结构、无法挂注释的纯文本。
+模板中**恰好一个** `*`，其余为字面量；用于无结构、无法挂标记的纯文本。
 
 | 模板 | 命中 | 捕获 |
 |---|---|---|
@@ -533,9 +510,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 - 模板中 `*` 数量不为 1、长度 > 256 字符、文件 > 1 MiB → `E_CONFIG`。
 - 报告恒带 `lossy: true`（该定位方式可能匹配到非预期内容，需人工确认一次）。
 
----
-
-### 6.4 内联事实标记（`inline`）
+### 6.3 内联事实标记（`inline`）
 
 语法：
 
@@ -562,7 +537,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 - 只识别 `{facts.<该 Target 的 fact key>:…}`；其它 fact 的标记忽略。
   出现 `{facts.<key>:` 但缺少 `}` → `blocked: ambiguous`（fail closed）。
 - 登记：`facts attach NOTICE.md --fact app.version --format inline`；
-  `--append` 仍只适用于 marker，inline 标记由人或工具直接写入。
+  `--append` 可在文件末尾自动追加注释包裹的 inline 标记。
 - locator 显示为 `inline:<fact-key>`。
 
 设计参考：华为 HarmonyOS 的 `element` 资源采用“按类型分文件 + name/value 表 + `$r('app.type.name')`
@@ -594,7 +569,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 
 ### 7.3 比较规则
 
-- 字符串：逐字节相等，不 trim（marker / inline 的值先 `TrimSpace` 再比）。
+- 字符串：逐字节相等，不 trim（inline 的值先 `TrimSpace` 再比）。
 - 数字：按数值比较（`1000000` 与 `1_000_000` 相等；支持 `1e3`、十六进制等 JSON5 写法）。
 - 布尔：严格相等。
 
@@ -638,7 +613,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.8.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.9.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -668,7 +643,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.8.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.9.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -826,7 +801,7 @@ factcli 与 GAF 的关系：**GAF 决定应该做什么，Agent 决定如何理�
 | `BenchmarkCheck`（50 文件 / 500 Slot） | ≈ 1.58 ms/op，351 KB/op，3.6k allocs/op |
 | `BenchmarkConfigLoad`（500 Target 配置） | ≈ 0.76 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
 | JSON 路径定位（1 MiB 文件） | ≈ 0.95 ms，2 次分配 |
-| marker 定位（8 KiB 文本） | ≈ 277 ns |
+| inline 定位（8 KiB 文本） | ≈ 300 ns |
 | pattern 最坏情况（1 MiB、大量前缀无 suffix） | ≈ 15 µs，O(n) 线性 |
 | CLI `facts check --json`（含进程启动） | ≈ 6.5 ms（中位数 20 次） |
 | CLI `facts describe --json` | ≈ 3.9 ms |
@@ -895,7 +870,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.8.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.9.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

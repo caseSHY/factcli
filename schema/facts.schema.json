@@ -25,9 +25,8 @@
         "properties": {
           "fact": { "type": "string", "minLength": 1 },
           "file": { "type": "string", "minLength": 1 },
-          "format": { "enum": ["json", "json5", "marker", "pattern", "inline"] },
+          "format": { "enum": ["json", "json5", "pattern", "inline"] },
           "path": { "type": "string" },
-          "marker": { "type": "string" },
           "pattern": { "type": "string" },
           "encode": { "enum": ["json", "raw"] }
         },
@@ -45,8 +44,7 @@
             "then": {
               "not": { "anyOf": [
                 { "required": ["path"] },
-                { "required": ["pattern"] },
-                { "required": ["marker"] }
+                { "required": ["pattern"] }
               ] }
             }
           }

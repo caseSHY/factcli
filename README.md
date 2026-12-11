@@ -20,15 +20,16 @@
 - **判定可枚举**：每个位置只会是 `ok` / `drift` / `blocked`，对应退出码 `0` / `1` / `2`。
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
+- **支持平台**：macOS / Linux / Windows（arm64 / amd64）；Windows 使用 LockFileEx 进程锁。
 
-版本：`0.0.10.a`（版本策略见下）。
+版本：`0.0.11.a`（版本策略见下）。
 
 ---
 
 ## 安装
 
-预编译产物见 [GitHub Releases](https://github.com/caseSHY/factcli/releases)，命名 `facts-<os>-<arch>`，
-附 `SHA256SUMS`。
+预编译产物见 [GitHub Releases](https://github.com/caseSHY/factcli/releases)，命名 `facts-<os>-<arch>`；
+Windows 为 `.exe` 并提供含 exe 的 zip 包；附 `SHA256SUMS`。
 
 Go 安装（需要 Go 1.22+）：
 
@@ -41,13 +42,13 @@ go install github.com/caseSHY/factcli/cmd/facts@latest
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.10.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.11.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
 
 ```sh
-make cross                 # dist/facts-{darwin,linux}-{arm64,amd64}
+make cross                 # dist/facts-{darwin,linux,windows}-{arm64,amd64}（Windows 带 .exe）
 ```
 
 ---
@@ -199,7 +200,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.10.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.11.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -302,7 +303,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.10.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.11.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

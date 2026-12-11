@@ -2,6 +2,26 @@
 
 本文件按时间倒序记录对外可见变化。版本号格式 `0.0.x.a`，发布后只允许修改 `x` 位。
 
+## [0.0.11.a] - 2026-12-12
+
+### Added
+- **Windows 支持**：新增 `facts-windows-amd64.exe` / `facts-windows-arm64.exe`，
+  release 额外提供含 LICENSE 的 zip 包。
+- Windows 配置进程锁使用 kernel32 `LockFileEx`（超时轮询、进程退出自动释放），
+  与 Unix `flock` 行为对齐；共享锁文件路径 helper 抽到 `lock_path.go`。
+- CI 新增 `windows-latest` 真实运行 job（`go vet`、`go test`、构建 + `facts check`）；
+  交叉编译矩阵扩展为六平台（darwin/linux/windows × arm64/amd64）。
+- 平台相关测试适配：依赖 Unix 目录权限的失败用例在 Windows 跳过，
+  write 层失败注入测试继续覆盖。
+
+### Docs
+- README / README.en / USER_GUIDE 增加 Windows 下载、安装、SHA256 校验与支持说明；
+  FAQ 从“不支持 Windows”更新为支持；ARCHITECTURE 增补 LockFileEx 与平台 CI；
+  ROADMAP/DECISIONS/TODO 记录。
+
+### Notes
+- `make cross` 现在生成六个平台产物（Windows 带 `.exe`），release 额外打包 Windows zip。
+
 ## [0.0.10.a] - 2026-12-12
 
 ### Added

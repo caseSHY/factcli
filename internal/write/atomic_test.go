@@ -3,13 +3,18 @@ package write_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/caseSHY/factcli/internal/write"
 )
 
 // TestCommitAllRollback 验证两阶段提交在 rename 失败时回滚已提交文件。
+// Windows 不把 0555 目录视为不可写，失败注入由 failure_internal_test.go 覆盖。
 func TestCommitAllRollback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不使用 Unix 目录权限制造 rename 失败；已有失败注入测试")
+	}
 	base := t.TempDir()
 	dirA := filepath.Join(base, "a")
 	dirB := filepath.Join(base, "b")
@@ -71,7 +76,11 @@ func TestWriteFileAtomic(t *testing.T) {
 		t.Fatalf("内容 = %q, err = %v", data, err)
 	}
 	st, err := os.Stat(path)
-	if err != nil || st.Mode().Perm() != 0o600 {
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows 的权限位只表达只读属性，不保留 Unix 0600 语义。
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("权限 = %v, err = %v", st.Mode().Perm(), err)
 	}
 }

@@ -1,13 +1,13 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package config
 
 import "time"
 
-// Lock 在非 unix 平台是占位实现。当前发布平台只包含 macOS / Linux。
+// Lock 在无操作系统锁实现的平台是占位实现（macOS/Linux/Windows 走真实锁）。
 type Lock struct{}
 
-// Acquire 在非 unix 平台不提供进程锁，仅返回占位对象。
+// Acquire 在无锁平台仅返回占位对象。
 func Acquire(string, time.Duration) (*Lock, error) { return &Lock{}, nil }
 
 // Release 释放占位锁。

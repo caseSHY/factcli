@@ -108,7 +108,7 @@
 - `--paths` 仍为纯前缀匹配（`app` 会命中 `application.json`）。
 - 结构化定位仍只支持 JSON/JSON5；YAML / TOML / XML / HCL 为 DESIGN §13 明确非目标。
 - 路径 key 不能包含 `.`/`[`，单段只能一个 selector（`arr[#0][#1]` 不支持）。
-- Windows 平台产物（不在本轮范围，`config/lock_other.go` 已保留可编译占位）。
+- Windows 平台产物已加入（0.0.11.a）；`lock_windows.go` 使用 LockFileEx，非 unix/windows 平台仍为占位。
 - 目标文件写入无跨进程锁：`sync` 依赖两阶段提交 + 哈希校验；两个 sync 并发仍可能后写覆盖先写。
 - HTML 风格 marker 仍为文本层匹配（行内标记受支持），极端情况下字符串内容可能误判；
   行注释风格已收紧为独立注释行。
@@ -253,3 +253,14 @@
    每命令 `--help` 输出详细参数。
 5. 生态安装：模块路径改为 `github.com/caseSHY/factcli`，README/USER_GUIDE 增加 go install；
    Homebrew/shell completion 保留在路线图。
+
+---
+
+## K. 0.0.11.a Windows 支持记录
+
+- 新增 `internal/config/lock_windows.go`：kernel32 `LockFileEx`/`UnlockFileEx`，超时轮询、
+  进程退出由内核释放；`lock_path.go` 提取共享锁文件路径 helper。
+- 平台相关测试：Unix 目录权限制造失败的用例在 Windows 跳过，失败注入测试（write 包）继续覆盖。
+- 构建/发布：Makefile `TARGETS` 六平台；Windows 输出 `.exe`；release 额外生成 zip；
+  CI cross 六平台；新增 `windows-latest` job（vet/test/build/self-check）。
+- 文档更新平台表、Windows 安装/校验、FAQ；版本 0.0.11.a。

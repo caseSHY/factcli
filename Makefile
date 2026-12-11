@@ -4,7 +4,7 @@
 VERSION ?= $(shell sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)
 GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
-TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
+TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64 windows-amd64 windows-arm64
 
 .PHONY: all build vet test race fuzz cover cover-check schema-check bench arch facts-check facts-sync example-large-check cross verify version clean
 
@@ -60,10 +60,11 @@ schema-check:
 cross:
 	mkdir -p dist
 	@set -e; for target in $(TARGETS); do \
-		os=$${target%-*}; arch=$${target#*-}; \
+		os=$${target%-*}; arch=$${target#*-}; ext=""; \
+		[ "$$os" = "windows" ] && ext=".exe"; \
 		echo "build $$os/$$arch"; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath \
-			-ldflags "$(LDFLAGS)" -o dist/facts-$$os-$$arch ./cmd/facts; \
+			-ldflags "$(LDFLAGS)" -o dist/facts-$$os-$$arch$$ext ./cmd/facts; \
 	done
 
 # 校验本仓库文档事实一致性（facts.json5 管理文档中的版本号等）。

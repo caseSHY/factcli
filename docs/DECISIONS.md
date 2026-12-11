@@ -21,7 +21,8 @@
 |---|---|---|
 | 方案 3.2 | JSON 路径支持特殊字符 key、连续 selector `arr[#0][#1]` | 需要路径语法版本化（转义规则）并保持旧语法兼容；属于定位能力扩展，冻结期间不做 |
 | 意见 3 | 简化 marker 语法（更短、更易写） | marker 语法是已发布契约（`<!--[name]-->值<!--[/name]-->` / `// [name]值[/name]`）。改动会破坏现有仓库；建议保持现状，优先使用 JSON 路径，无结构文本用 pattern。若确需新语法，作为破坏性变更单独评审 |
-| 方案 11.6 | 模块路径改为 `github.com/caseSHY/factcli`、Homebrew、Windows 产物 | 工程/发布项，不含功能语义；可在功能冻结状态下后续做（Windows 需要真实文件行为 CI，不只是交叉编译） |
+| 方案 11.6 | 模块路径改为 `github.com/caseSHY/factcli`、Homebrew、Windows 产物 | **部分完成（0.0.10.a/0.0.11.a）**：模块路径与 go install 已完成；Windows exe/zip + LockFileEx + windows-latest CI 已完成；Homebrew 仍待做 |
+| Windows 平台（0.0.11.a） | 六平台构建、Windows 运行 smoke、`LockFileEx` 配置锁 | **已实施**；目录权限相关 Unix 测试在 Windows 走失败注入替代路径 |
 | 方案 9.3–9.6 | 事务失败注入、字节保留全矩阵、跨平台、性质测试 | 作为后续测试增强项；当前已有黄金字节保留用例、race、fuzz、arch 与基准 |
 
 ### 0.0.8.a：用 inline 代替绝大多数 marker（用户需求）

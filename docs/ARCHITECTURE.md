@@ -80,7 +80,7 @@ n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T 
 | 事实文件写回 | O((Facts+Targets) log Targets + n) | O(n) | 规范形排序 + 原子写 |
 | check 全量 | O(Σ_files (read + T_file·size_file)) | **O(最大单文件 + S)** | 逐文件分组处理，处理完立即释放文件内容（引擎缓存清空，测试 `TestRunReleasesFileCache`） |
 | sync 写入 | O(Σ_drift size) + O(rename) | O(Σ_drift 原内容) | 两阶段提交；为回滚保留 drift 文件原内容 |
-| 配置锁 | O(1) | O(1) | flock 轮询，锁文件在系统临时目录 |
+| 配置锁 | O(1) | O(1) | Unix `flock` / Windows `LockFileEx` 轮询，锁文件在系统临时目录 |
 
 上界约束（由校验与保护清单保证）：单文件 ≤ 2 MiB；pattern 文件 ≤ 1 MiB、模板 ≤ 256 字符；
 单次定位只返回有限命中（歧义即 blocked）；不建立常驻缓存或索引。
@@ -100,6 +100,8 @@ n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T 
 | 覆盖率门禁 | `make cover-check`（internal 总覆盖率 ≥75%） | 本地 / CI（verify） |
 | 仓库文档事实 | `make facts-check`（或 `make verify` 中的 `facts check`） | 本地 / CI |
 | 失败注入 | `go test ./internal/write`（create/write/fsync/rename/rollback 注入） | 本地 / CI |
+| 平台运行 | `go test ./...`（macOS / Windows CI job） | CI |
+| Windows 锁 | `LockFileEx`；`internal/config/lock_windows.go` | Windows CI |
 | 版本注入 | `make verify` | 本地 / CI / release |
 | 交叉编译 | `make cross` | CI / release |
 | 依赖零第三方 | `go.mod` 无 require、`go list -m all` 仅模块自身 | 评审 |

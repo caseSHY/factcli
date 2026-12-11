@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.10.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.11.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -68,6 +68,10 @@ go install github.com/caseSHY/factcli/cmd/facts@latest
 | macOS Intel | `facts-darwin-amd64` |
 | Linux x86_64 | `facts-linux-amd64` |
 | Linux arm64 | `facts-linux-arm64` |
+| Windows x86_64 | `facts-windows-amd64.exe`（另附 zip） |
+| Windows arm64 | `facts-windows-arm64.exe`（另附 zip） |
+
+macOS / Linux：
 
 ```sh
 chmod +x facts-darwin-arm64
@@ -75,10 +79,24 @@ mv facts-darwin-arm64 /usr/local/bin/facts   # 或任意 PATH 目录
 facts describe                               # 验证可执行
 ```
 
+Windows（PowerShell）：
+
+```powershell
+# 解压 zip 或直接保留 exe；把所在目录加入 PATH
+Expand-Archive facts-windows-amd64.zip -DestinationPath C:\tools\facts
+$env:PATH += ";C:\tools\facts"
+facts describe
+```
+
 同一 release 附带 `SHA256SUMS`：
 
 ```sh
-shasum -a 256 -c SHA256SUMS   # 需与二进制同目录
+# macOS / Linux
+shasum -a 256 -c SHA256SUMS
+
+# Windows PowerShell
+Get-FileHash .\facts-windows-amd64.exe -Algorithm SHA256
+# 与 SHA256SUMS 中对应行的人工核对
 ```
 
 全部产物 `CGO_ENABLED=0` 编译，Linux 二进制为静态链接单文件。
@@ -91,7 +109,7 @@ shasum -a 256 -c SHA256SUMS   # 需与二进制同目录
 git clone https://github.com/caseSHY/factcli.git
 cd factcli
 make build                  # dist/facts（版本取自 Makefile）
-make cross                  # 四个平台交叉编译到 dist/
+make cross                  # 六个平台交叉编译到 dist/（Windows 带 .exe）
 make vet test               # go vet ./... && go test ./...
 ```
 
@@ -99,7 +117,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.10.a" \
+  -ldflags "-s -w -X main.version=0.0.11.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -453,7 +471,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.10.a",
+{"schema":1,"tool":"facts","version":"0.0.11.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -623,7 +641,7 @@ selector = "[" ( name | "#" index | key "=" value ) "]"
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.10.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.11.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -653,7 +671,7 @@ selector = "[" ( name | "#" index | key "=" value ) "]"
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.10.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.11.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -866,7 +884,9 @@ make race fuzz        # 竞态检测 + 模糊测试
 可以，但一次调用只用一个。用 `--config` 指定，仓库根与 Target 相对路径随之变化（相对于该文件目录）。
 
 **Q：支持 Windows 吗？**
-本轮发布仅 macOS / Linux（arm64 / amd64）。设计文档明确 Windows 不在范围。
+支持 Windows arm64 / amd64：发布 `facts-windows-*.exe` 与 zip 包，进程锁使用 Windows
+`LockFileEx`；路径使用 `\` 分隔的仓库内路径仍要求配置中写成 `/`（工具内部统一转换为平台路径）。
+建议在 Windows CI 中运行 `facts check` 做真实验证。
 
 **Q：锁文件/生成文件为什么不能管？**
 它们由工具生成，回改会被下次生成覆盖，且破坏校验语义。factcli 会明确报 `blocked`，不静默跳过。
@@ -881,7 +901,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.10.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.11.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

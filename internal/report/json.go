@@ -88,28 +88,71 @@ func countStates(slots []model.Slot) (ok, drift, blocked int) {
 	return ok, drift, blocked
 }
 
-// CheckJSON 渲染 check/sync 的 JSON 结果；slots 只输出非 ok 的槽位。
-func CheckJSON(w io.Writer, version, command string, slots []model.Slot) {
+// slotsJSONFor 把非 ok 槽位序列化为对外 JSON 结构。
+func slotsJSONFor(slots []model.Slot) []any {
 	// 用非 nil 空切片保证一致时输出 [] 而不是 null，方便脚本消费。
-	slotsJSON := make([]any, 0, len(slots))
+	out := make([]any, 0, len(slots))
 	for _, s := range slots {
 		switch s.State {
 		case model.StateDrift:
-			slotsJSON = append(slotsJSON, driftSlotJSON{
+			out = append(out, driftSlotJSON{
 				ID: s.ID(), State: string(s.State), Fact: s.Target.Fact,
 				File: s.Target.File, Format: s.Target.Format, Locator: s.Target.Locator(),
 				Lossy: s.Lossy, From: s.From, To: s.To, Next: "facts sync",
 			})
 		case model.StateBlocked:
-			slotsJSON = append(slotsJSON, blockedSlotJSON{
+			out = append(out, blockedSlotJSON{
 				ID: s.ID(), State: string(s.State), Code: s.Code, Hint: s.Hint, Next: nil,
 			})
 		}
 	}
+	return out
+}
+
+// CheckJSON 渲染 check 的 JSON 结果；slots 只输出非 ok 的槽位。
+func CheckJSON(w io.Writer, version, command string, slots []model.Slot) {
 	ok, drift, blocked := countStates(slots)
 	writeJSON(w, checkEnvelope{
 		Schema: SchemaVersion, Tool: ToolName, Version: version, Command: command,
-		OK: drift == 0 && blocked == 0, Summary: summaryJSON{OK: ok, Drift: drift, Blocked: blocked}, Slots: slotsJSON,
+		OK: drift == 0 && blocked == 0, Summary: summaryJSON{OK: ok, Drift: drift, Blocked: blocked},
+		Slots: slotsJSONFor(slots),
+	})
+}
+
+// writtenJSON 是 sync 实际写入统计。
+type writtenJSON struct {
+	Files int `json:"files"`
+	Slots int `json:"slots"`
+}
+
+// syncEnvelope 是 sync 的 JSON 契约：
+// summary 保留写入前统计（兼容旧字段），before/written/after 明确区分三阶段；
+// ok 表示命令是否成功完成（无 blocked 且写入后复核通过；dry-run 时不要求落盘）。
+type syncEnvelope struct {
+	Schema  int         `json:"schema"`
+	Tool    string      `json:"tool"`
+	Version string      `json:"version"`
+	Command string      `json:"command"`
+	OK      bool        `json:"ok"`
+	Summary summaryJSON `json:"summary"`
+	Before  summaryJSON `json:"before"`
+	Written writtenJSON `json:"written"`
+	After   summaryJSON `json:"after"`
+	Slots   []any       `json:"slots"`
+}
+
+// SyncJSON 渲染 sync 的 JSON 结果；before/after 使用 Slot 计数快照。
+func SyncJSON(w io.Writer, version string, slots []model.Slot,
+	beforeOK, beforeDrift, beforeBlocked, writtenFiles, writtenSlots,
+	afterOK, afterDrift, afterBlocked int, commandOK bool) {
+	writeJSON(w, syncEnvelope{
+		Schema: SchemaVersion, Tool: ToolName, Version: version, Command: "sync",
+		OK:      commandOK,
+		Summary: summaryJSON{OK: beforeOK, Drift: beforeDrift, Blocked: beforeBlocked},
+		Before:  summaryJSON{OK: beforeOK, Drift: beforeDrift, Blocked: beforeBlocked},
+		Written: writtenJSON{Files: writtenFiles, Slots: writtenSlots},
+		After:   summaryJSON{OK: afterOK, Drift: afterDrift, Blocked: afterBlocked},
+		Slots:   slotsJSONFor(slots),
 	})
 }
 

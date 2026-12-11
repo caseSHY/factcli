@@ -37,8 +37,9 @@
    作为历史基线保留，不修改原文，以本文件与用户手册为准。
    新增全局选项 `--config <file>` 指定标准事实文件；此时仓库根 = 该文件所在目录。
    `describe --json` 增加 `config{flag,default,candidates}` 字段（只增不删）。
-   注释只在读取时支持；`set`/`unset`/`attach`/`detach` 按规范形重写事实文件时不保留注释
-   （`check`/`sync`/`get`/`list` 从不改写事实文件）。
+   `0.0.6.a` 起维护命令保留可附着注释（文件头、条目上方、行尾、文件尾），
+   但重写仍按规范形排序/缩进，无法归属的游离注释不保证保留；
+   `check`/`sync`/`get`/`list` 从不改写事实文件。
 
 ---
 
@@ -103,7 +104,8 @@
 -（功能项，待批准）
 
 - **多事实文件**：`--config` 一次只能一个；无跨文件聚合报告与跨文件位置冲突检测。
-- **维护命令不保留事实文件注释**：规范形重写会丢弃手写注释（读取支持注释）。
+- **注释保留边界**：维护命令保留可附着注释（文件头/条目上方/行尾/文件尾），
+  但重写仍按规范形排序/缩进；无法归属的游离注释不保证保留。
 - `--paths` 仍为纯前缀匹配（`app` 会命中 `application.json`）。
 - 结构化定位仍只支持 JSON/JSON5；YAML / TOML / XML / HCL 为 DESIGN §13 明确非目标。
 - 路径 key 不能包含 `.`/`[`，单段只能一个 selector（`arr[#0][#1]` 不支持）。
@@ -191,3 +193,20 @@
 4. **工程核查**：`make arch`/`make bench`、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
    记录依赖规则、文件布局、复杂度表与 verification controls；CONTRIBUTING 明确功能冻结与架构约束。
 5. **行为不变声明**：0.0.4.a 无命令/标志/错误码/JSON 字段/文本措辞变化；版本仅 x 位从 3→4。
+
+---
+
+## G. 0.0.6.a 解冻实施记录（随后恢复冻结）
+
+按用户确认仅解冻两项行为变更，其余保持冻结：
+
+1. **事实文件维护保留注释**（方案 2.4）：新增 `internal/config/comments.go`，
+   用 JSON5 扫描器提取文件头、facts/targets 条目上方连续注释、行尾注释、文件尾注释，
+   规范形写回时按条目键/目标身份重新附着；`set/unset/attach/detach` 不再丢弃注释。
+   注意：仍按规范形排序/缩进（不是字节级最小编辑）；无法归属的游离注释不保证保留。
+2. **sync JSON 语义**（方案 7.4）：`--json` 输出增加 `before` / `written` / `after`；
+   `ok` 定义为“命令成功完成”（无 blocked 且写入后复核通过；dry-run 允许 drift），
+   `summary` 保留写入前统计以兼容旧消费方；退出码仍反映写入前状态。
+3. 测试：新增 `attach_keeps_comments` 黄金用例、更新 `config_json5_set`（注释保留）、
+   `sync_json_test.go` 覆盖写入/blocked/dry-run 三种语义；全部既有用例通过。
+4. 版本 0.0.6.a（仅 x 位变化）；发布后恢复功能冻结。

@@ -1,10 +1,21 @@
 # 路线图
 
-**当前阶段：功能冻结。**（外部方案处置见 [DECISIONS.md](DECISIONS.md)） 只做结构、复杂度与工程治理，不新增功能与行为；下列“功能项”
-需要明确需求批准后才排期，不会自动实施。0.0.3.a 修复记录见
-[../CHANGELOG.md](../CHANGELOG.md)，结构与复杂度见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+**当前阶段：功能冻结（0.0.6.a 解冻两项已实施后恢复冻结）。**
+（外部方案处置见 [DECISIONS.md](DECISIONS.md)）后续新增功能/行为需要明确需求批准；
+结构与复杂度见 [ARCHITECTURE.md](ARCHITECTURE.md)，历史见 [../CHANGELOG.md](../CHANGELOG.md)。
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
+
+## 已完成：0.0.6.a（解冻实施两项）
+
+- 事实文件维护命令保留可附着注释（文件头/条目上方/行尾/文件尾），仍按规范形排序缩进。
+- sync JSON 增加 before/written/after，`ok` 语义定义为命令成功完成；退出码语义不变。
+- 新增注释保留与 sync JSON 语义测试；发布后恢复功能冻结。
+
+## 已完成：0.0.5.a（行为修正）
+
+- `--paths` 改为路径段边界匹配（`app` 不再命中 `application.json`）。
+- `sync` 写入后自动复核，正常修复后无需再手动 check。
 
 ## 已完成：0.0.4.a（结构与复杂度治理）
 
@@ -19,16 +30,12 @@
    - `--config` 可重复；一次命令聚合多个事实文件的 Slot、汇总 JSON 与退出码（2 > 1 > 0）。
    - 跨文件位置冲突检测：同一物理目标位置被两个事实文件登记、且期望值不同 → `E_CONFIG`。
    - 维护命令仍只允许单一事实文件；`get`/`list` 明确输出所属事实文件。
-2. **事实文件注释保留**
-   - `set/unset/attach/detach` 改为最小字节编辑（或“注释附着” writer），保留手写注释与现有格式。
-   - 保留失败时回退到规范化写回，并在输出中提示。
-3. **定位能力补齐**
+2. **定位能力补齐**
    - 路径 key 转义（key 含 `.`/`[`）与连续 selector（`arr[#0][#1]`）。
-   - `--paths` 改为路径段边界匹配（避免 `app` 命中 `application.json`）。
    - marker 注释风格可选（如 `<!-- [name] -->`），HTML 内联标记的字符串误判防护。
-4. **输出契约增强**
-   - JSON 信封增加 `configPath`、`dryRun`、`written` 等字段（只增不删）。
-   - `sync` 输出修复后状态与写入统计；hook 决策补充聚合计数。
+3. **输出契约增强（剩余项）**
+   - JSON 信封增加 `configPath`、`dryRun` 等字段（sync 的 written 已在 0.0.6.a 提供）。
+   - hook 决策补充聚合计数。
 5. **工程化**
    - 模块路径改为 `github.com/caseSHY/factcli`，支持 `go install`。
    - JSON Schema 进入 CI 校验；用户手册英文版；pre-commit 示例纳入文档。

@@ -32,12 +32,18 @@ type Config struct {
 	Facts map[string]model.Value
 	// Targets 是受管位置清单。
 	Targets []model.Target
+
+	// comments 是从原文件提取、供规范形重写时重新附着的注释集合。
+	comments *commentSet
 }
 
 // Clone 返回深拷贝，供维护命令在“读-改-写”时避免污染原配置。
 // map 与 slice 都会复制，元素本身是不可变值类型。
 func (c *Config) Clone() *Config {
-	cp := &Config{Version: c.Version, Facts: make(map[string]model.Value, len(c.Facts)), Targets: append([]model.Target(nil), c.Targets...)}
+	cp := &Config{
+		Version: c.Version, Facts: make(map[string]model.Value, len(c.Facts)),
+		Targets: append([]model.Target(nil), c.Targets...), comments: c.comments,
+	}
 	for k, v := range c.Facts {
 		cp.Facts[k] = v
 	}
@@ -172,6 +178,8 @@ func Parse(data []byte) (*Config, error) {
 	if err := Validate(c); err != nil {
 		return nil, errs.New(errs.EConfig, "%v", err)
 	}
+	// 提取可附着注释，后续维护命令重写配置时保留人工说明。
+	c.comments = extractComments(data, c)
 	return c, nil
 }
 

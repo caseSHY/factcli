@@ -14,12 +14,21 @@ import (
 	"facts/internal/write"
 )
 
-// MarshalCanonical 以规范形式渲染配置：facts 按 key 排序，targets 按
-// (file, fact, locator) 排序，两空格缩进、LF 换行、末尾带换行符。
+// MarshalCanonical 以规范形式渲染配置（不附带注释），用于工具/测试。
+func MarshalCanonical(c *Config) []byte { return marshalCanonical(c, nil) }
+
+// marshalCanonical 渲染规范形；cs 非 nil 时按条目键重新附着注释。
 //
-// 规范形式保证语义相同的配置产生完全相同的字节，便于 diff、校验与提交。
-func MarshalCanonical(c *Config) []byte {
+// facts 按 key 排序，targets 按 (file, fact, locator) 排序，两空格缩进、LF、
+// 末尾换行；注释作为合法 JSON5 行内/行上注释输出，保证文件仍可被解析。
+func marshalCanonical(c *Config, cs *commentSet) []byte {
 	var b bytes.Buffer
+	if cs != nil {
+		for _, line := range cs.header {
+			b.WriteString(line)
+			b.WriteByte('\n')
+		}
+	}
 	b.WriteString("{\n  \"version\": 1,\n  \"facts\": {")
 	keys := make([]string, 0, len(c.Facts))
 	for k := range c.Facts {
@@ -29,12 +38,25 @@ func MarshalCanonical(c *Config) []byte {
 	if len(keys) > 0 {
 		b.WriteByte('\n')
 		for i, k := range keys {
+			if cs != nil {
+				for _, line := range cs.facts[k] {
+					b.WriteString("    ")
+					b.WriteString(line)
+					b.WriteByte('\n')
+				}
+			}
 			b.WriteString("    ")
 			b.WriteString(quote(k))
 			b.WriteString(": ")
 			b.WriteString(factLiteral(c.Facts[k]))
 			if i < len(keys)-1 {
 				b.WriteByte(',')
+			}
+			if cs != nil {
+				if inline := cs.factInline[k]; inline != "" {
+					b.WriteByte(' ')
+					b.WriteString(inline)
+				}
 			}
 			b.WriteByte('\n')
 		}
@@ -55,16 +77,35 @@ func MarshalCanonical(c *Config) []byte {
 	if len(targets) > 0 {
 		b.WriteByte('\n')
 		for i, t := range targets {
+			if cs != nil {
+				for _, line := range cs.targets[targetCommentKey(t)] {
+					b.WriteString("    ")
+					b.WriteString(line)
+					b.WriteByte('\n')
+				}
+			}
 			b.WriteString("    ")
 			b.WriteString(targetJSON(t))
 			if i < len(targets)-1 {
 				b.WriteByte(',')
+			}
+			if cs != nil {
+				if inline := cs.targetInline[targetCommentKey(t)]; inline != "" {
+					b.WriteByte(' ')
+					b.WriteString(inline)
+				}
 			}
 			b.WriteByte('\n')
 		}
 		b.WriteString("  ")
 	}
 	b.WriteString("]\n}\n")
+	if cs != nil {
+		for _, line := range cs.footer {
+			b.WriteString(line)
+			b.WriteByte('\n')
+		}
+	}
 	return b.Bytes()
 }
 
@@ -114,7 +155,7 @@ func SaveFile(path string, c *Config) (bool, error) {
 	if err := Validate(c); err != nil {
 		return false, errs.New(errs.EConfig, "%v", err)
 	}
-	next := MarshalCanonical(c)
+	next := marshalCanonical(c, c.comments)
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, errs.New(errs.EIO, "读取 %s 失败: %v", path, err)
@@ -134,7 +175,7 @@ func Diff(path string, c *Config) (string, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return "", errs.New(errs.EIO, "读取 %s 失败: %v", path, err)
 	}
-	return LineDiff(filepath.Base(path), string(old), string(MarshalCanonical(c))), nil
+	return LineDiff(filepath.Base(path), string(old), string(marshalCanonical(c, c.comments))), nil
 }
 
 // LineDiff 生成确定性、尽量精简的行级 diff：省略公共前后缀行，

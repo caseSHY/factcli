@@ -20,6 +20,24 @@
 - 新增 `--paths` 单元测试与黄金用例 `paths_segment`；全部既有测试/黄金用例保持通过。
 - 无新命令/标志/状态/定位器；功能冻结策略未变。
 
+## [0.0.6.a] - 2026-12-11
+
+### Added
+- **事实文件维护保留注释**（解冻实施）：`set` / `unset` / `attach` / `detach`
+  重写事实文件时保留文件头注释、facts/targets 条目正上方连续注释、行尾注释与文件尾注释；
+  仍按规范形排序/缩进，无法归属的游离注释不保证保留。
+- **sync JSON 三阶段语义**（解冻实施）：`sync --json` 增加 `before` / `written` / `after`；
+  `ok` 定义为命令成功完成（无 blocked 且写入后复核通过；dry-run 允许 drift）；
+  `summary` 保留写入前统计以兼容旧消费方；退出码仍反映写入前状态。
+- 新增黄金用例 `attach_keeps_comments`，更新 `config_json5_set`（注释保留）、
+  新增 `sync_json_test.go`（写入/blocked/dry-run 三种语义）。
+
+### Changed
+- 事实文件注释不再因维护命令丢失（此前会按规范形重写并删除注释）。
+
+### Notes
+- 本次为经确认的有限解冻（仅上述两项）；发布后恢复功能冻结，不改动命令/标志/状态/定位器。
+
 ## [Unreleased]
 
 ### Chore

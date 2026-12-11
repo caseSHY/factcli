@@ -1,7 +1,8 @@
+// 手写注释：维护命令应保留文件头与条目注释
 {
   "version": 1,
   "facts": {
-    "app.version": "2.5.0",
+    "app.version": "2.5.0", // 待更新
     "build.retries": 3
   },
   "targets": []

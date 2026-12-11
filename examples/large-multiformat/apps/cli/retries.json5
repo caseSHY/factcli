@@ -1,0 +1,8 @@
+// cli 构建配置
+{
+  build: {
+    retries: 5,
+    timeout: 30,
+  },
+  legacyRetries: 99,
+}

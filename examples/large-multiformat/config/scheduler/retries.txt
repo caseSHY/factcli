@@ -1,0 +1,4 @@
+; scheduler worker 配置
+retries = 1
+retries-old = 99
+timeout = 30

@@ -1,0 +1,27 @@
+{
+  "name": "globex-enabled",
+  "private": true,
+  "releaseChannel": "stable",
+  "legacyVersion": "9.9.9",
+  "legacy": {
+    "version": "8.8.8",
+    "api": "https://legacy.invalid"
+  },
+  "dependencies": {
+    "react": "^18.0.0",
+    "lodash": "^4.17.21"
+  },
+  "scripts": {
+    "build": "echo build",
+    "test": "echo test"
+  },
+  "notes": [
+    "unrelated",
+    "noise",
+    "content"
+  ],
+  "features": {
+    "enabled": false,
+    "beta": false
+  }
+}

@@ -1,0 +1,9 @@
+// worker 项目元数据
+{
+  project: {
+    // 代号
+    codename: 'Comet-03',
+    oldCodename: 'Old-0.0.1',
+  },
+  owners: ['team-a', 'team-b'],
+}

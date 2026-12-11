@@ -137,6 +137,17 @@ func ValidateTarget(c *Config, t model.Target) error {
 		if t.Path != "" || t.MarkerSet {
 			return errors.New("pattern 目标不能带 path / marker 字段")
 		}
+	case model.FormatInline:
+		if t.Path != "" || t.Pattern != "" || t.MarkerSet {
+			return errors.New("inline 目标不能带 path / pattern / marker 字段")
+		}
+		if t.EncodeSet && t.Encode != model.EncodeRaw {
+			return errors.New("inline 目标只支持 encode raw")
+		}
+		// inline 的 value 以 '}' 结束；事实值本身不能包含 '}'。
+		if v, ok := c.Facts[t.Fact]; ok && v.Kind == model.KindString && strings.Contains(v.Str, "}") {
+			return fmt.Errorf("事实值包含 '}'，不能用于 inline 标记")
+		}
 	default:
 		return fmt.Errorf("未知 format %q", t.Format)
 	}

@@ -25,7 +25,7 @@
         "properties": {
           "fact": { "type": "string", "minLength": 1 },
           "file": { "type": "string", "minLength": 1 },
-          "format": { "enum": ["json", "json5", "marker", "pattern"] },
+          "format": { "enum": ["json", "json5", "marker", "pattern", "inline"] },
           "path": { "type": "string" },
           "marker": { "type": "string" },
           "pattern": { "type": "string" },
@@ -39,6 +39,16 @@
           {
             "if": { "properties": { "format": { "const": "pattern" } } },
             "then": { "required": ["pattern"] }
+          },
+          {
+            "if": { "properties": { "format": { "const": "inline" } } },
+            "then": {
+              "not": { "anyOf": [
+                { "required": ["path"] },
+                { "required": ["pattern"] },
+                { "required": ["marker"] }
+              ] }
+            }
           }
         ]
       }

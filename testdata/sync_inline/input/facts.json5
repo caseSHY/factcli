@@ -1,0 +1,11 @@
+{
+  version: 1,
+  facts: {
+    'app.version': "2.5.0",
+    'color.mainColor': "#007AFF",
+  },
+  targets: [
+    { fact: 'app.version', file: 'docs/NOTICE.md', format: 'inline' },
+    { fact: 'color.mainColor', file: 'docs/NOTICE.md', format: 'inline' },
+  ],
+}

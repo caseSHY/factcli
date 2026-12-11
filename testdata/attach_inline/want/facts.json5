@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "facts": {
+    "app.version": "2.4.0"
+  },
+  "targets": [
+    { "fact": "app.version", "file": "NOTICE.md", "format": "inline" }
+  ]
+}

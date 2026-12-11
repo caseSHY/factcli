@@ -14,7 +14,7 @@ internal/errs                 稳定错误码（无内部依赖）
 internal/json5                JSON5 引擎：扫描、遍历、归一化（无内部依赖）
 internal/write                字节区间拼接 + 两阶段原子写（无内部依赖）
 internal/vcs                  Git 基线（无内部依赖）
-internal/locate               三种定位器（依赖 errs、json5、model）
+internal/locate               四种定位器（json/marker/pattern/inline，依赖 errs、json5、model）
 internal/report               文本 / JSON 渲染（依赖 errs、model）
 internal/config               事实文件解析、校验、规范形写回、进程锁（依赖 errs、json5、locate、model、write）
 internal/check                统一判定、保护清单、空间受限的文件处理（依赖 config、errs、locate、model、vcs）
@@ -67,6 +67,7 @@ n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T 
 | JSON 路径定位 | O(n·d) 最坏 | O(1) 额外 | 每层对象扫描一次；数组选择器可能多次尝试 |
 | marker 定位 | O(n) | O(k)（k 对标记） | 行注释必须是独立注释行，HTML 行内标记受支持 |
 | pattern 定位 | O(n) | O(k)（k 处命中） | suffix 缺失即结束，消除重复扫描尾部的 O(n²) 最坏情况 |
+| inline 标记定位 | O(n) | O(k)（k 处标记） | 线性查找 `{facts.<key>:…}`，多次出现共享 Slot |
 | 事实文件解析 | O(n) | O(n) | 严格 JSON 走 `json.Valid` 后仍做重复 key 检查 |
 | 事实文件写回 | O((Facts+Targets) log Targets + n) | O(n) | 规范形排序 + 原子写 |
 | check 全量 | O(Σ_files (read + T_file·size_file)) | **O(最大单文件 + S)** | 逐文件分组处理，处理完立即释放文件内容（引擎缓存清空，测试 `TestRunReleasesFileCache`） |

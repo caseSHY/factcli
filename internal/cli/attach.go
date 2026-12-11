@@ -58,6 +58,10 @@ func attachArgError(t model.Target, appendMarker bool) error {
 		if t.Path != "" || t.MarkerSet {
 			return errs.New(errs.EArgs, "pattern 目标不能带 --path / --marker")
 		}
+	case model.FormatInline:
+		if t.Path != "" || t.Pattern != "" || t.MarkerSet {
+			return errs.New(errs.EArgs, "inline 目标不能带 --path / --pattern / --marker")
+		}
 	default:
 		return errs.New(errs.EArgs, "未知 --format %q", t.Format)
 	}
@@ -105,7 +109,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 	fs := newFlagSet("attach")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	fact := fs.String("fact", "", "fact key")
-	formatFlag := fs.String("format", "auto", "json | json5 | marker | pattern | auto")
+	formatFlag := fs.String("format", "auto", "json | json5 | marker | pattern | inline | auto")
 	pathFlag := fs.String("path", "", "JSON path")
 	patternFlag := fs.String("pattern", "", "single-wildcard template")
 	markerFlag := fs.String("marker", "", "marker name")

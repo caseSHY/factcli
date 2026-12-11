@@ -1,0 +1,6 @@
+﻿{
+  "name": "demo",
+  "version": "2.4.0",
+  "nested": {"a": [1, 2,], "b": "x"},
+  "private": true
+}

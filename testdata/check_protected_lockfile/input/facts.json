@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "facts": { "lock.version": "3" },
+  "targets": [
+    { "fact": "lock.version", "file": "package-lock.json", "format": "json", "path": "lockfileVersion" }
+  ]
+}

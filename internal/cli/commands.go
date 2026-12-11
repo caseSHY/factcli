@@ -16,6 +16,7 @@ import (
 	"facts/internal/errs"
 	"facts/internal/model"
 	"facts/internal/report"
+	"facts/internal/vcs"
 	"facts/internal/write"
 )
 
@@ -152,6 +153,10 @@ func runSync(args []string, version string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	if *requireClean && !vcs.IsRepo(root) {
+		return fail(stderr, errs.New(errs.EEnv, "--require-clean 需要 git 仓库"))
+	}
+	opts.RequireClean = *requireClean
 	res, err := check.Run(root, cfg, opts)
 	if err != nil {
 		return fail(stderr, err)
@@ -162,7 +167,6 @@ func runSync(args []string, version string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
-	_ = requireClean
 	if *jsonOut {
 		report.CheckJSON(stdout, version, "sync", res.Slots)
 	} else {

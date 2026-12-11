@@ -42,6 +42,10 @@ func Locate(content []byte, target model.Target) ([]model.Span, error) {
 	switch target.Format {
 	case model.FormatJSON, model.FormatJSON5:
 		return jsonLocator{}.Locate(content, target)
+	case model.FormatMarker:
+		return markerLocator{}.Locate(content, target)
+	case model.FormatPattern:
+		return patternLocator{}.Locate(content, target)
 	default:
 		return nil, errs.New(errs.EFormat, "format %q is not supported", target.Format)
 	}

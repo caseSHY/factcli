@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "facts": {
+    "app.version": "2.4.0",
+    "build.retries": 3,
+    "feature.newHome": true
+  },
+  "targets": [
+    { "fact": "app.version", "file": "package.json", "format": "json", "path": "version" },
+    { "fact": "build.retries", "file": "config/settings.json", "format": "json", "path": "retries" },
+    { "fact": "feature.newHome", "file": "config/settings.json", "format": "json", "path": "features.newHome" }
+  ]
+}

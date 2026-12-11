@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "facts": {
+    "app.apiBase": "https://api.globex.com",
+    "app.version": "2.4.0"
+  },
+  "targets": [
+    { "fact": "app.version", "file": "package.json", "format": "json", "path": "version" },
+    { "fact": "app.version", "file": "AppScope/app.json5", "format": "json5", "path": "app.versionName" },
+    { "fact": "app.apiBase", "file": "entry/src/main/resources/base/element/string.json", "format": "json", "path": "string[api_base].value" }
+  ]
+}

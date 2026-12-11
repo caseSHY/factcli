@@ -1,0 +1,7 @@
+{
+  "app": {
+    // 应用版本，必须与 package.json 保持一致
+    versionName: '1.9.0', // 单引号 + 行尾注释
+    versionCode: 1000000,
+  },
+}

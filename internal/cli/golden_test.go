@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,11 +64,15 @@ func runGolden(t *testing.T, caseDir string) {
 	if err != nil {
 		t.Fatalf("want.exit: %v", err)
 	}
-	if code != wantExit {
-		t.Fatalf("exit = %d, want %d\nstdout:\n%s\nstderr:\n%s", code, wantExit, stdout, stderr)
+	debug := ""
+	if git {
+		debug = "\ngit state:\n" + gitState(work)
 	}
-	wantFile(t, filepath.Join(caseDir, "want.stdout"), stdout)
-	wantFile(t, filepath.Join(caseDir, "want.stderr"), stderr)
+	if code != wantExit {
+		t.Fatalf("exit = %d, want %d\nstdout:\n%s\nstderr:\n%s%s", code, wantExit, stdout, stderr, debug)
+	}
+	wantFile(t, filepath.Join(caseDir, "want.stdout"), stdout, stderr, debug)
+	wantFile(t, filepath.Join(caseDir, "want.stderr"), stderr, stderr, debug)
 	want := filepath.Join(caseDir, "want")
 	switch {
 	case dirExists(want):
@@ -77,19 +82,31 @@ func runGolden(t *testing.T, caseDir string) {
 	}
 }
 
-func wantFile(t *testing.T, path, got string) {
+func wantFile(t *testing.T, path, got, stderr, debug string) {
 	t.Helper()
 	if _, err := os.Stat(path); err != nil {
 		if strings.TrimSpace(got) != "" {
-			t.Fatalf("expected empty output, got:\n%s", got)
+			t.Fatalf("expected empty output, got:\n%s\nstderr:\n%s%s", got, stderr, debug)
 		}
 		return
 	}
 	want := strings.TrimSpace(readFile(t, path))
 	got = strings.TrimSpace(got)
 	if got != want {
-		t.Fatalf("output mismatch\nwant:\n%s\n\ngot:\n%s", want, got)
+		t.Fatalf("output mismatch\nwant:\n%s\n\ngot:\n%s\n\nstderr:\n%s%s", want, got, stderr, debug)
 	}
+}
+
+// gitState summarizes the git repository in dir for failure diagnostics.
+func gitState(dir string) string {
+	var b strings.Builder
+	for _, args := range [][]string{{"log", "--oneline", "-3"}, {"status", "--short"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		fmt.Fprintf(&b, "$ git %s (err=%v)\n%s\n", strings.Join(args, " "), err, out)
+	}
+	return b.String()
 }
 
 func runIn(dir string, args ...string) (stdout, stderr string, code int) {

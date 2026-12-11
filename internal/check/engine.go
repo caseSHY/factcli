@@ -7,13 +7,15 @@ package check
 import (
 	"crypto/sha256"
 	"errors"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
 	"facts/internal/config"
 	"facts/internal/errs"
 	"facts/internal/locate"
 	"facts/internal/model"
-	"path/filepath"
-	"sort"
-	"strings"
 )
 
 // Options 收窄参与求值的目标范围。
@@ -82,18 +84,33 @@ func filterTargets(targets []model.Target, opts Options) []model.Target {
 	return out
 }
 
-// matchesPath 报告 file 是否以任一前缀开头；前缀先做 '\\'→'/' 与 "./" 归一化。
+// matchesPath 报告 file 是否匹配任一“路径段前缀”。
+//
+// 归一化（反斜杠→'/'、path.Clean、去前导 "./"）后，文件必须与前缀完全相等，
+// 或位于“前缀 + '/'”之下；这样 --paths app 不会误命中 application.json。
+// 空前缀或 "." 表示不过滤。
 func matchesPath(file string, prefixes []string) bool {
 	if len(prefixes) == 0 {
 		return true
 	}
+	file = normalizeMatchPath(file)
 	for _, p := range prefixes {
-		p = strings.TrimPrefix(strings.ReplaceAll(p, "\\", "/"), "./")
-		if strings.HasPrefix(file, p) {
+		p = normalizeMatchPath(p)
+		if p == "." || p == "" {
+			return true
+		}
+		if file == p || strings.HasPrefix(file, p+"/") {
 			return true
 		}
 	}
 	return false
+}
+
+// normalizeMatchPath 归一化用于 --paths 匹配的相对路径。
+func normalizeMatchPath(p string) string {
+	p = strings.ReplaceAll(p, "\\", "/")
+	p = path.Clean(p)
+	return strings.TrimPrefix(p, "./")
 }
 
 // matchesFact 报告 fact 是否在期望的精确 key 列表中。

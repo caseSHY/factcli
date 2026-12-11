@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "facts": { "v": "1" },
+  "targets": [
+    { "fact": "v", "file": "app/package.json", "format": "json", "path": "v" },
+    { "fact": "v", "file": "application/package.json", "format": "json", "path": "v" }
+  ]
+}

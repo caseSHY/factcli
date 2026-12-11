@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.4.a`（版本策略见下）。
+版本：`0.0.5.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.4.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.5.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -81,7 +81,7 @@ drift    package.json#version  "1.9.0" → "2.4.0"
 1 slots: 1 drift
 
 $ facts sync
-1 slot written across 1 file
+1 slot written across 1 file      # 写入后自动复核，无需再手动 check
 
 $ facts check
 all consistent
@@ -192,7 +192,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.4.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.5.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -295,7 +295,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.5.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
@@ -310,6 +310,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 - [设计文档 2.0](docs/DESIGN.md)
 - [实现任务书](docs/TASK.md)
 - [架构与复杂度说明](docs/ARCHITECTURE.md)
+- [外部改进方案处置记录](docs/DECISIONS.md)
 - [已知偏差与实现决定](TODO.md)
 - [路线图](docs/ROADMAP.md)
 - [示例仓库](examples/basic)

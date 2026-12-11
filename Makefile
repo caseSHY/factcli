@@ -58,8 +58,9 @@ facts-check: build
 	./dist/facts check
 
 # 按 facts.json5 同步文档与构建版本源。
+# sync 在有 drift 时按约定退出 1（表示已写入修复），只有 0/1 视为成功。
 facts-sync: build
-	./dist/facts sync
+	@./dist/facts sync; code=$$?; [ $$code -le 1 ]
 
 # 校验 describe 版本与注入版本一致，并检查仓库文档事实。
 verify: build

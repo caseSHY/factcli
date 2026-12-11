@@ -97,6 +97,7 @@
 ## C. 尚未实现 / 后续可做
 
 **当前处于功能冻结**：只允许结构、复杂度与工程治理改动，不新增命令/标志/行为；
+外部方案/意见建议的逐条处置见 [docs/DECISIONS.md](docs/DECISIONS.md)；
 以下功能项需明确需求批准后才会排期，见 [docs/ROADMAP.md](docs/ROADMAP.md)：
 
 -（功能项，待批准）

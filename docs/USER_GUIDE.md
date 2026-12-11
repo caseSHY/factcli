@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.6.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.7.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -91,7 +91,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.6.a" \
+  -ldflags "-s -w -X main.version=0.0.7.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -215,7 +215,7 @@ facts attach --config=build/facts.json5 package.json --fact app.version --path v
 | `facts` | 是 | 扁平映射；key 匹配 `^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$`；值只能是 string / number / bool；值不得含换行 |
 | `targets[].fact` | 是 | 必须存在于 `facts` |
 | `targets[].file` | 是 | 相对仓库根（事实文件所在目录）的路径，`/` 分隔；不得越出仓库根 |
-| `targets[].format` | 是 | `json` / `json5` / `marker` / `pattern` |
+| `targets[].format` | 是 | `json` / `json5` / `marker` / `pattern` / `inline` |
 | `targets[].path` | json/json5 必需 | 结构路径，见 §6.1 |
 | `targets[].marker` | 否 | marker 名字，默认等于 `fact` |
 | `targets[].pattern` | pattern 必需 | 恰好一个 `*`，≤ 256 字符 |
@@ -388,7 +388,7 @@ facts unset <key> [--cascade] [--dry-run] [--json]
 ### 5.7 `attach` — 登记文件定位关系
 
 ```
-facts attach <file> --fact <key> [--format json|json5|marker|pattern|auto]
+facts attach <file> --fact <key> [--format json|json5|marker|pattern|inline|auto]
               [--path <p>] [--pattern <t>] [--marker <name>]
               [--replace] [--append] [--sync] [--dry-run] [--json]
 ```
@@ -445,7 +445,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.6.a",
+{"schema":1,"tool":"facts","version":"0.0.7.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -455,7 +455,7 @@ facts describe [--json]
  "states":["ok","drift","blocked"],
  "blockedCodes":["missing","ambiguous","tampered","protected","encoding","too_large"],
  "errorCodes":["E_CONFIG","E_ARGS","E_NOT_FOUND","E_DUPLICATE","E_IN_USE","E_FORMAT","E_ENV","E_IO"],
- "formats":["json","json5","marker","pattern"],
+ "formats":["json","json5","marker","pattern","inline"],
  "config":{"flag":"--config","default":"facts.json5","candidates":["facts.json5","facts.json"]},
  "limits":{"maxFileBytes":2097152,"maxPatternChars":256}}
 ```
@@ -529,6 +529,40 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 
 ---
 
+### 6.4 内联事实标记（`inline`）
+
+语法：
+
+```
+{facts.<fact-key>:<value>}
+```
+
+示例：
+
+```md
+版本 {facts.app.version:2.4.0}
+主色 {facts.color.mainColor:#007AFF}
+```
+
+内联标记自带事实 key，可在任意文本文件（Markdown、代码、配置）中使用，不要求位于注释；
+定位器只替换冒号后、`}` 前的值区间，其余字节原样保留。
+
+规则：
+
+- 同一 fact 可出现多次，共用同一个 Slot，全部必须一致；`sync` 会一次修正全部。
+- 值两侧空白先 `TrimSpace` 再比较，写回时保留原有空白。
+- `value` 不能包含 `}` 或换行；事实值若包含 `}` → `E_CONFIG`（该事实不能登记 inline 目标）。
+- inline 只支持 `encode: raw`（直接写裸值）；数字/布尔按 raw 字面量写回。
+- 只识别 `{facts.<该 Target 的 fact key>:…}`；其它 fact 的标记忽略。
+  出现 `{facts.<key>:` 但缺少 `}` → `blocked: ambiguous`（fail closed）。
+- 登记：`facts attach NOTICE.md --fact app.version --format inline`；
+  `--append` 仍只适用于 marker，inline 标记由人或工具直接写入。
+- locator 显示为 `inline:<fact-key>`。
+
+设计参考：华为 HarmonyOS 的 `element` 资源采用“按类型分文件 + name/value 表 + `$r('app.type.name')`
+命名引用”的思路；inline 标记把“命名引用”和当前值一起写进文本，使 factcli 无需运行时可解析环境
+即可直接做字节级一致性检查与替换（见本手册 §1 的边界说明）。
+
 ## 7. 判定、退出码与保护清单
 
 ### 7.1 三种状态
@@ -554,7 +588,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 
 ### 7.3 比较规则
 
-- 字符串：逐字节相等，不 trim（marker 的值先 `TrimSpace` 再比）。
+- 字符串：逐字节相等，不 trim（marker / inline 的值先 `TrimSpace` 再比）。
 - 数字：按数值比较（`1000000` 与 `1_000_000` 相等；支持 `1e3`、十六进制等 JSON5 写法）。
 - 布尔：严格相等。
 
@@ -598,7 +632,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.6.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.7.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -628,7 +662,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.6.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.7.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -855,7 +889,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.6.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.7.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

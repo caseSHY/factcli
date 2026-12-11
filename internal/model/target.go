@@ -10,6 +10,8 @@ const (
 	FormatMarker = "marker"
 	// FormatPattern 表示按单通配符模板定位。
 	FormatPattern = "pattern"
+	// FormatInline 表示按内联事实标记定位：{facts.<fact-key>:<value>}。
+	FormatInline = "inline"
 )
 
 // 写回值时支持的编码方式。
@@ -73,6 +75,9 @@ func (t Target) Locator() string {
 		return t.MarkerName()
 	case FormatPattern:
 		return "pattern"
+	case FormatInline:
+		// 同一文件可登记多个不同 fact 的 inline 目标，locator 带 fact 保证 ID 唯一。
+		return "inline:" + t.Fact
 	}
 	return ""
 }
@@ -86,6 +91,8 @@ func (t Target) SortLocator() string {
 		return "marker:" + t.MarkerName()
 	case FormatPattern:
 		return "pattern:" + t.Pattern
+	case FormatInline:
+		return "inline:" + t.Fact
 	}
 	return ""
 }
@@ -97,6 +104,8 @@ func (t Target) FileLocator() string {
 		return t.MarkerName()
 	case FormatPattern:
 		return t.Pattern
+	case FormatInline:
+		return "inline:" + t.Fact
 	default:
 		return t.Path
 	}

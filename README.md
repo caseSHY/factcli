@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.6.a`（版本策略见下）。
+版本：`0.0.7.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.6.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.7.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -164,6 +164,7 @@ facts describe [--json]
 | JSON/JSON5 路径 | `package.json`、`app.json5`、`element/*.json` | `version`、`app.versionName`、`string[api_base].value` |
 | 注释标记 | Markdown、代码、`Dockerfile`、`Makefile` 等 | `<!--[app.version]-->2.4.0<!--[/app.version]-->` |
 | 单星通配符 | 无结构、无注释的纯文本 | `APP_VERSION=*`、`Copyright (c) *` |
+| 内联事实标记 | 任意文本（Markdown/代码/配置） | `{facts.app.version:2.4.0}`、`{facts.color.mainColor:#007AFF}` |
 
 一个 Target 只用一种方式；定位必须唯一，歧义即 `blocked`。
 
@@ -192,7 +193,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.6.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.7.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -295,7 +296,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.6.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.7.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

@@ -115,7 +115,7 @@ func DescribeText(w io.Writer, version string, cfg ConfigInfo) {
 	fmt.Fprintln(w, "states: ok drift blocked")
 	fmt.Fprintln(w, "blockedCodes: missing ambiguous tampered protected encoding too_large")
 	fmt.Fprintln(w, "errorCodes: E_CONFIG E_ARGS E_NOT_FOUND E_DUPLICATE E_IN_USE E_FORMAT E_ENV E_IO")
-	fmt.Fprintln(w, "formats: json json5 marker pattern")
+	fmt.Fprintln(w, "formats: json json5 marker pattern inline")
 	fmt.Fprintf(w, "config: %s（回退 %s）；用 %s <file> 指定\n", cfg.Default, cfg.Candidates[len(cfg.Candidates)-1], cfg.Flag)
 	fmt.Fprintln(w, "limits: maxFileBytes=2097152 maxPatternChars=256")
 }

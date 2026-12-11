@@ -178,3 +178,27 @@ func TestMarkerStandaloneCommentOnly(t *testing.T) {
 		t.Fatalf("缩进的独立注释行应命中，实际 %v", got)
 	}
 }
+
+// TestInlineLocator 验证 {facts.<key>:<value>} 内联标记的定位规则。
+func TestInlineLocator(t *testing.T) {
+	target := model.Target{Fact: "app.version", File: "NOTICE.md", Format: model.FormatInline}
+	content := "版本 {facts.app.version:1.9.0}，空格 {facts.app.version: 1.9.0 }，" +
+		"别的 {facts.other:2}，无冒号 {facts.app.version}"
+	got := locateOne(t, content, target)
+	if len(got) != 2 || got[0] != "1.9.0" || got[1] != "1.9.0" {
+		t.Fatalf("inline spans = %v", got)
+	}
+	// 空值合法（事实为空字符串时用于占位）。
+	if got := locateOne(t, "{facts.app.version:}", target); len(got) != 1 || got[0] != "" {
+		t.Fatalf("empty inline span = %v", got)
+	}
+	if code := locateErrCode(t, "没有标记", target); code != locate.CodeMissing {
+		t.Fatalf("missing code = %s", code)
+	}
+	if code := locateErrCode(t, "{facts.app.version:1.0", target); code != locate.CodeAmbiguous {
+		t.Fatalf("未闭合 code = %s", code)
+	}
+	if code := locateErrCode(t, "{facts.app.version:1\n.0}", target); code != locate.CodeAmbiguous {
+		t.Fatalf("跨行 code = %s", code)
+	}
+}

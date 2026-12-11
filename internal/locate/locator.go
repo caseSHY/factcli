@@ -55,6 +55,8 @@ func Locate(content []byte, target model.Target) ([]model.Span, error) {
 		return markerLocator{}.Locate(content, target)
 	case model.FormatPattern:
 		return patternLocator{}.Locate(content, target)
+	case model.FormatInline:
+		return inlineLocator{}.Locate(content, target)
 	default:
 		return nil, errs.New(errs.EFormat, "format %q is not supported", target.Format)
 	}

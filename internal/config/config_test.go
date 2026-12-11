@@ -230,3 +230,26 @@ func TestLockExclusive(t *testing.T) {
 	}
 	l2.Release()
 }
+
+// TestInlineTargetValidation 验证 inline 目标的字段与值限制。
+func TestInlineTargetValidation(t *testing.T) {
+	base := `{"version":1,"facts":{"app.version":"2.4.0"},"targets":[{"fact":"app.version","file":"NOTICE.md","format":"inline"}]}`
+	if _, err := parse(t, base); err != nil {
+		t.Fatalf("合法 inline 目标被拒绝: %v", err)
+	}
+	bad := []string{
+		// inline 不允许 path/pattern/marker
+		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","path":"x"}]}`,
+		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","pattern":"x*"}]}`,
+		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","marker":"m"}]}`,
+		// inline 只支持 raw 编码
+		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","encode":"json"}]}`,
+		// 事实值不能包含 '}'（会破坏 token 边界）
+		`{"version":1,"facts":{"a":"x}y"},"targets":[{"fact":"a","file":"f.md","format":"inline"}]}`,
+	}
+	for _, src := range bad {
+		if _, err := parse(t, src); err == nil {
+			t.Fatalf("非法 inline 配置未拒绝: %s", src)
+		}
+	}
+}

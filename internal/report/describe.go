@@ -51,7 +51,7 @@ func DescribeJSON(w io.Writer, version string, cfg ConfigInfo) {
 		States:       []string{"ok", "drift", "blocked"},
 		BlockedCodes: []string{errs.BlockMissing, errs.BlockAmbiguous, errs.BlockTampered, errs.BlockProtected, errs.BlockEncoding, errs.BlockTooLarge},
 		ErrorCodes:   []string{errs.EConfig, errs.EArgs, errs.ENotFound, errs.EDuplicate, errs.EInUse, errs.EFormat, errs.EEnv, errs.EIO},
-		Formats:      []string{"json", "json5", "marker", "pattern"},
+		Formats:      []string{"json", "json5", "marker", "pattern", "inline"},
 		Config:       cfg,
 		Limits:       limitsJSON{MaxFileBytes: 2 << 20, MaxPatternChars: MaxPatternChars},
 	})

@@ -7,7 +7,7 @@
 {
   version: 1,
   facts: {
-    'project.version': '0.0.6.a',
+    'project.version': '0.0.7.a',
     'project.repo': 'https://github.com/caseSHY/factcli',
   },
   targets: [

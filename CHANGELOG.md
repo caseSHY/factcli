@@ -38,6 +38,21 @@
 ### Notes
 - 本次为经确认的有限解冻（仅上述两项）；发布后恢复功能冻结，不改动命令/标志/状态/定位器。
 
+## [0.0.7.a] - 2026-12-11
+
+### Added
+- **新定位器 `inline`**（用户批准解冻，参考华为 HarmonyOS element 资源的命名引用思路）：
+  语法 `{facts.<fact-key>:<value>}`，自带事实 key，可在任意文本文件（Markdown/代码/配置）中使用，
+  不要求位于注释；同一 fact 可出现多次并共享 Slot；只替换冒号后、`}` 前的值区间。
+- 规则：值两侧空白先 TrimSpace 再比较、写回保留空白；只支持 `encode: raw`；
+  事实值不得含 `}`/换行；缺 `}` 或值跨行 → `blocked: ambiguous`；locator 显示 `inline:<key>`。
+- `facts attach <file> --fact <key> --format inline`；`describe --json` 的 `formats` 增加 `inline`；
+  JSON Schema 同步更新。
+- 新增 locate/config/check 单元测试与黄金用例 `sync_inline`、`attach_inline`。
+
+### Notes
+- 本次为经确认的有限解冻（仅新增 inline 定位器）；其余功能仍冻结，未新增命令/状态/配置字段。
+
 ## [Unreleased]
 
 ### Chore

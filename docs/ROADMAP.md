@@ -6,6 +6,14 @@
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
 
+## 已完成：0.0.7.a（用户批准的 inline 定位器）
+
+- 新增第 4 种定位器 `inline`：`{facts.<fact-key>:<value>}`，自带事实 key，可在任意文本中使用，
+  多次出现共享 Slot，只替换值区间；限制 encode raw、值不含 `}`/换行。
+- 设计参考华为 HarmonyOS element 资源的 name/value 表与 `$r('app.type.name')` 命名引用，
+  但采用“引用与当前值一起写入文本”的静态方案，不引入运行时资源解析。
+- 新增 locate/config/check 测试与 `sync_inline` / `attach_inline` 黄金用例。
+
 ## 已完成：0.0.6.a（解冻实施两项）
 
 - 事实文件维护命令保留可附着注释（文件头/条目上方/行尾/文件尾），仍按规范形排序缩进。

@@ -171,3 +171,163 @@ func DescribeJSON(w io.Writer, version string) {
 		Limits:       limitsJSON{MaxFileBytes: 2 << 20, MaxPatternChars: MaxPatternChars},
 	})
 }
+
+// ValueOut converts a fact value to its JSON-typed form.
+func ValueOut(v model.Value) any {
+	switch v.Kind {
+	case model.KindNumber:
+		return json.Number(v.Num)
+	case model.KindBool:
+		return v.Bool
+	default:
+		return v.Str
+	}
+}
+
+// GetRow is one managed location in get output.
+type GetRow struct {
+	ID      string
+	File    string
+	Format  string
+	Locator string
+	State   string
+	Code    string
+	From    string
+}
+
+// Label is the state label: the blocked code for blocked rows, else the state.
+func (r GetRow) Label() string {
+	if r.State == string(model.StateBlocked) {
+		return r.Code
+	}
+	return r.State
+}
+
+type getFactJSON struct {
+	Key   string `json:"key"`
+	Value any    `json:"value"`
+}
+
+type getTargetJSON struct {
+	ID      string `json:"id"`
+	File    string `json:"file"`
+	Format  string `json:"format"`
+	Locator string `json:"locator"`
+	State   string `json:"state"`
+	From    string `json:"from,omitempty"`
+	Code    string `json:"code,omitempty"`
+}
+
+type getSummaryJSON struct {
+	OK      int `json:"ok"`
+	Drift   int `json:"drift"`
+	Blocked int `json:"blocked"`
+}
+
+type getEnvelope struct {
+	Schema  int             `json:"schema"`
+	Tool    string          `json:"tool"`
+	Version string          `json:"version"`
+	Command string          `json:"command"`
+	OK      bool            `json:"ok"`
+	Fact    getFactJSON     `json:"fact"`
+	Targets []getTargetJSON `json:"targets"`
+	Summary getSummaryJSON  `json:"summary"`
+}
+
+// GetJSON renders get --json.
+func GetJSON(w io.Writer, version, key string, value model.Value, rows []GetRow) {
+	targets := make([]getTargetJSON, 0, len(rows))
+	ok, drift, blocked := 0, 0, 0
+	for _, r := range rows {
+		targets = append(targets, getTargetJSON{ID: r.ID, File: r.File, Format: r.Format, Locator: r.Locator, State: r.State, From: r.From, Code: r.Code})
+		switch {
+		case r.State == string(model.StateBlocked):
+			blocked++
+		case r.State == string(model.StateDrift):
+			drift++
+		default:
+			ok++
+		}
+	}
+	writeJSON(w, getEnvelope{Schema: SchemaVersion, Tool: ToolName, Version: version, Command: "get", OK: true,
+		Fact: getFactJSON{Key: key, Value: ValueOut(value)}, Targets: targets, Summary: getSummaryJSON{OK: ok, Drift: drift, Blocked: blocked}})
+}
+
+// ListFactRow is one fact row in list output.
+type ListFactRow struct {
+	Key   string
+	Value model.Value
+	Files int
+}
+
+// ListFileRow is one managed file row in list --files output.
+type ListFileRow struct {
+	File    string
+	Format  string
+	Locator string
+	Fact    string
+}
+
+type listFactJSON struct {
+	Key   string `json:"key"`
+	Value any    `json:"value"`
+	Files int    `json:"files"`
+}
+
+type listFileJSON struct {
+	File    string `json:"file"`
+	Format  string `json:"format"`
+	Locator string `json:"locator"`
+	Fact    string `json:"fact"`
+}
+
+type listEnvelope struct {
+	Schema  int            `json:"schema"`
+	Tool    string         `json:"tool"`
+	Version string         `json:"version"`
+	Command string         `json:"command"`
+	OK      bool           `json:"ok"`
+	Facts   []listFactJSON `json:"facts,omitempty"`
+	Files   []listFileJSON `json:"files,omitempty"`
+}
+
+// ListJSON renders list --json.
+func ListJSON(w io.Writer, version string, facts []ListFactRow, files []ListFileRow) {
+	env := listEnvelope{Schema: SchemaVersion, Tool: ToolName, Version: version, Command: "list", OK: true}
+	for _, f := range facts {
+		env.Facts = append(env.Facts, listFactJSON{Key: f.Key, Value: ValueOut(f.Value), Files: f.Files})
+	}
+	for _, f := range files {
+		env.Files = append(env.Files, listFileJSON{File: f.File, Format: f.Format, Locator: f.Locator, Fact: f.Fact})
+	}
+	writeJSON(w, env)
+}
+
+// SlotInfo describes the slot a maintenance command registered or repaired.
+type SlotInfo struct {
+	ID    string `json:"id"`
+	Fact  string `json:"fact"`
+	State string `json:"state"`
+	To    string `json:"to,omitempty"`
+}
+
+type maintenanceEnvelope struct {
+	Schema  int       `json:"schema"`
+	Tool    string    `json:"tool"`
+	Version string    `json:"version"`
+	Command string    `json:"command"`
+	OK      bool      `json:"ok"`
+	Changed bool      `json:"changed"`
+	Key     string    `json:"key,omitempty"`
+	Value   any       `json:"value,omitempty"`
+	Slot    *SlotInfo `json:"slot,omitempty"`
+	Removed *int      `json:"removed,omitempty"`
+	Diff    string    `json:"diff,omitempty"`
+}
+
+// MaintenanceJSON renders the shared maintenance command envelope.
+func MaintenanceJSON(w io.Writer, version, command string, changed bool, key string, value any, slot *SlotInfo, removed *int, diff string) {
+	writeJSON(w, maintenanceEnvelope{Schema: SchemaVersion, Tool: ToolName, Version: version, Command: command, OK: true,
+		Changed: changed, Key: key, Value: value, Slot: slot, Removed: removed, Diff: diff})
+}

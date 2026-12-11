@@ -111,3 +111,81 @@ func DescribeText(w io.Writer, version string) {
 	fmt.Fprintln(w, "formats: json json5 marker pattern")
 	fmt.Fprintln(w, "limits: maxFileBytes=2097152 maxPatternChars=256")
 }
+
+// GetText renders get output.
+func GetText(w io.Writer, key string, value model.Value, rows []GetRow) {
+	fmt.Fprintf(w, "%s = %s\n", key, value.Literal())
+	if len(rows) == 0 {
+		fmt.Fprintln(w, "0 files: none")
+		return
+	}
+	fileW, formatW, valueW := 0, 0, 0
+	for _, r := range rows {
+		v := r.From
+		if r.State == string(model.StateBlocked) {
+			v = "—"
+		}
+		fileW, formatW, valueW = maxInt(fileW, len(r.File)), maxInt(formatW, len(r.Format)), maxInt(valueW, len(v))
+	}
+	for _, r := range rows {
+		v := r.From
+		if r.State == string(model.StateBlocked) {
+			v = "—"
+		}
+		fmt.Fprintf(w, "  %-*s%-*s%-*s%s\n", fileW+2, r.File, formatW+2, r.Format, valueW+3, v, r.Label())
+	}
+	fmt.Fprintf(w, "%s: %s\n", fileCount(len(rows)), getCounts(rows))
+}
+
+func getCounts(rows []GetRow) string {
+	counts := map[string]int{}
+	for _, r := range rows {
+		if r.State == string(model.StateBlocked) {
+			counts[r.Code]++
+		} else {
+			counts[r.State]++
+		}
+	}
+	var parts []string
+	if counts["ok"] > 0 {
+		parts = append(parts, fmt.Sprintf("%d ok", counts["ok"]))
+	}
+	if counts["drift"] > 0 {
+		parts = append(parts, fmt.Sprintf("%d drift", counts["drift"]))
+	}
+	for _, code := range []string{"missing", "ambiguous", "tampered", "protected", "encoding", "too_large"} {
+		if counts[code] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", counts[code], code))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// ListFactsText renders list output (one row per fact).
+func ListFactsText(w io.Writer, rows []ListFactRow) {
+	keyW, valueW := 0, 0
+	for _, r := range rows {
+		keyW, valueW = maxInt(keyW, len(r.Key)), maxInt(valueW, len(r.Value.Literal()))
+	}
+	for _, r := range rows {
+		fmt.Fprintf(w, "%-*s%-*s%s\n", keyW+2, r.Key, valueW+2, r.Value.Literal(), fileCount(r.Files))
+	}
+}
+
+// ListFilesText renders list --files output (one row per target).
+func ListFilesText(w io.Writer, rows []ListFileRow) {
+	fileW, formatW := 0, 0
+	for _, r := range rows {
+		fileW, formatW = maxInt(fileW, len(r.File)), maxInt(formatW, len(r.Format))
+	}
+	for _, r := range rows {
+		fmt.Fprintf(w, "%-*s%-*s%s\n", fileW+2, r.File, formatW+2, r.Format, r.Locator)
+	}
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}

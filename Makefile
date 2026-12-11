@@ -6,7 +6,7 @@ GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
 
-.PHONY: all build vet test race fuzz cover bench arch cross verify version clean
+.PHONY: all build vet test race fuzz cover bench arch facts-check facts-sync cross verify version clean
 
 all: vet test build
 
@@ -53,8 +53,17 @@ cross:
 			-ldflags "$(LDFLAGS)" -o dist/facts-$$os-$$arch ./cmd/facts; \
 	done
 
-# 校验 describe 版本与注入版本一致。
+# 校验本仓库文档事实一致性（facts.json5 管理文档中的版本号等）。
+facts-check: build
+	./dist/facts check
+
+# 按 facts.json5 同步文档与构建版本源。
+facts-sync: build
+	./dist/facts sync
+
+# 校验 describe 版本与注入版本一致，并检查仓库文档事实。
 verify: build
+	./dist/facts check
 	@./dist/facts describe --json | grep -q "\"version\":\"$(VERSION)\"" \
 		|| { echo "版本注入不一致（期望 $(VERSION)）"; exit 1; }
 	@echo "版本注入校验通过: $(VERSION)"

@@ -6,5 +6,6 @@
 // 默认值与发布 tag、Makefile、测试保持一致。
 package version
 
-// Version 是当前发布版本，也是唯一需要手工修改的版本位置。
+// Version 是构建时版本源：权威事实来自仓库根 facts.json5 的 project.version，
+// 由 facts sync 写入本常量；发布构建仍可用 -X main.version 覆盖。
 const Version = "0.0.4.a"

@@ -255,6 +255,10 @@ check 逐文件处理并及时释放文件内容（空间上界 O(最大文件 +
 
 模块 `go.mod` 无任何 `require`；Go 1.22+。
 
+本仓库自身也用 factcli 管理重复事实：根目录 [facts.json5](facts.json5) 的
+`project.version` 是版本权威源，`make verify` 会构建并执行 `facts check` 校验文档与
+`internal/version/version.go` 是否一致。
+
 ### 工程质量
 
 **当前阶段功能冻结**：只做结构、复杂度与工程治理，不新增命令/标志/行为。
@@ -284,17 +288,19 @@ internal/
   errs/             稳定错误码
 testdata/           黄金用例
 docs/               设计文档、用户手册、早期原型
+facts.json5         本仓库自身的文档事实（版本号等，dogfooding）
 ```
 
 ---
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**：
-`0.0.1.a` → `0.0.2.a` → `0.0.3.a` → `0.0.4.a` → `0.0.5.a`。
+版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**
+（例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
-发布 tag 与二进制注入版本相同。版本号唯一来源是 `internal/version/version.go`，
+发布 tag 与二进制注入版本相同。版本号权威事实是本仓库根目录 `facts.json5` 的
+`project.version`，由 `facts sync` 写入 `internal/version/version.go` 与文档；
 升版流程见 [CONTRIBUTING.md](CONTRIBUTING.md#版本号)。
 
 ## 文档

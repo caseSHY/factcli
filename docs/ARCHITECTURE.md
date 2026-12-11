@@ -8,7 +8,7 @@
 
 ```
 cmd/facts                     入口：版本注入、退出码
-internal/version              唯一版本源（无内部依赖）
+internal/version              构建时版本源（权威事实来自根 facts.json5 的 project.version，经 facts sync 写入）
 internal/model                Fact / Target / Slot / Span / State（纯数据，无内部依赖）
 internal/errs                 稳定错误码（无内部依赖）
 internal/json5                JSON5 引擎：扫描、遍历、归一化（无内部依赖）
@@ -87,6 +87,7 @@ n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T 
 | 竞态 | `go test -race ./...` | CI |
 | 模糊测试 | `go test -run '^$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5` 等 | CI |
 | 复杂度基线 | `make bench` | 本地/评审，不做硬性阈值（避免抖动） |
+| 仓库文档事实 | `make facts-check`（或 `make verify` 中的 `facts check`） | 本地 / CI |
 | 版本注入 | `make verify` | 本地 / CI / release |
 | 交叉编译 | `make cross` | CI / release |
 | 依赖零第三方 | `go.mod` 无 require、`go list -m all` 仅模块自身 | 评审 |

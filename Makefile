@@ -1,14 +1,16 @@
-# factcli build tasks. Go 1.22+, standard library only.
+# factcli 工程任务集合。要求 Go 1.22+，仅标准库。
 
-VERSION ?= 0.0.2.a
+# 版本号唯一来源：internal/version/version.go 中的 const Version。
+VERSION ?= $(shell sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)
 GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
 
-.PHONY: all build vet test cross verify clean
+.PHONY: all build vet test race fuzz cover cross verify version clean
 
 all: vet test build
 
+# 构建本机单文件二进制。
 build:
 	mkdir -p dist
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o dist/facts ./cmd/facts
@@ -19,6 +21,21 @@ vet:
 test:
 	$(GO) test ./...
 
+# 竞态检测。
+race:
+	$(GO) test -race ./...
+
+# 模糊测试冒烟（各 10 秒）。
+fuzz:
+	$(GO) test -run '^$$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5
+	$(GO) test -run '^$$' -fuzz=FuzzLocateMarker -fuzztime=10s ./internal/locate
+
+# 覆盖率报告。
+cover:
+	$(GO) test -coverprofile=coverage.out ./...
+	$(GO) tool cover -func=coverage.out | tail -1
+
+# 四平台交叉编译（CGO_ENABLED=0 静态单文件）。
 cross:
 	mkdir -p dist
 	@set -e; for target in $(TARGETS); do \
@@ -28,10 +45,15 @@ cross:
 			-ldflags "$(LDFLAGS)" -o dist/facts-$$os-$$arch ./cmd/facts; \
 	done
 
+# 校验 describe 版本与注入版本一致。
 verify: build
 	@./dist/facts describe --json | grep -q "\"version\":\"$(VERSION)\"" \
-		|| { echo "version injection mismatch (want $(VERSION))"; exit 1; }
-	@echo "version injection ok: $(VERSION)"
+		|| { echo "版本注入不一致（期望 $(VERSION)）"; exit 1; }
+	@echo "版本注入校验通过: $(VERSION)"
+
+# 打印当前版本号（供脚本使用）。
+version:
+	@echo $(VERSION)
 
 clean:
-	rm -rf dist
+	rm -rf dist coverage.out

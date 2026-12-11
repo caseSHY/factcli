@@ -1,3 +1,7 @@
+// Package report 把求值结果渲染为文本或 JSON 输出。
+//
+// JSON 输出带 schema 版本号，字段顺序与取值属于对外契约；文本输出面向
+// 人和 hook 脚本，保持稳定、简洁。本包只读不写。
 package report
 
 import (
@@ -8,13 +12,13 @@ import (
 	"facts/internal/model"
 )
 
-// SchemaVersion is the JSON output schema number.
+// SchemaVersion 是 JSON 输出使用的 schema 编号。
 const SchemaVersion = 1
 
-// ToolName identifies the tool in JSON output.
+// ToolName 是 JSON 输出中标识工具名的常量。
 const ToolName = "facts"
 
-// MaxPatternChars is the pattern template length limit.
+// MaxPatternChars 是 pattern 模板长度上限（与 locate 保持一致，用于 describe 输出）。
 const MaxPatternChars = 256
 
 type summaryJSON struct {
@@ -72,10 +76,13 @@ type limitsJSON struct {
 	MaxPatternChars int `json:"maxPatternChars"`
 }
 
-// ConfigInfo describes where the authoritative facts file is looked up.
+// ConfigInfo 描述权威事实文件的查找方式（--config 选项、默认名与候选列表）。
 type ConfigInfo struct {
-	Flag       string   `json:"flag"`
-	Default    string   `json:"default"`
+	// Flag 是显式指定配置文件的命令行选项名。
+	Flag string `json:"flag"`
+	// Default 是默认使用的事实文件名。
+	Default string `json:"default"`
+	// Candidates 是自动发现时依次尝试的文件名。
 	Candidates []string `json:"candidates"`
 }
 
@@ -92,6 +99,7 @@ type describeEnvelope struct {
 	Limits       limitsJSON    `json:"limits"`
 }
 
+// writeJSON 把值编码为单行 JSON 并追加换行；编码失败时静默返回（输出尽力而为）。
 func writeJSON(w io.Writer, v any) {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -100,6 +108,7 @@ func writeJSON(w io.Writer, v any) {
 	_, _ = w.Write(append(data, '\n'))
 }
 
+// countStates 统计槽位各状态的数量。
 func countStates(slots []model.Slot) (ok, drift, blocked int) {
 	for _, s := range slots {
 		switch s.State {
@@ -114,8 +123,9 @@ func countStates(slots []model.Slot) (ok, drift, blocked int) {
 	return ok, drift, blocked
 }
 
-// CheckJSON renders the check/sync envelope. Slots contains only non-ok states.
+// CheckJSON 渲染 check/sync 的 JSON 结果；slots 只输出非 ok 的槽位。
 func CheckJSON(w io.Writer, version, command string, slots []model.Slot) {
+	// 用非 nil 空切片保证一致时输出 [] 而不是 null，方便脚本消费。
 	slotsJSON := make([]any, 0, len(slots))
 	for _, s := range slots {
 		switch s.State {
@@ -138,13 +148,15 @@ func CheckJSON(w io.Writer, version, command string, slots []model.Slot) {
 	})
 }
 
-// HookJSON renders the single-line hook decision, or nothing when consistent.
+// HookJSON 渲染单行 hook 决策；全部一致时不输出任何内容。
 func HookJSON(w io.Writer, slots []model.Slot) {
 	ok, drift, blocked := countStates(slots)
 	if ok == len(slots) {
 		return
 	}
 	env := hookEnvelope{Schema: SchemaVersion, Decision: "block"}
+	// blocked 优先于 drift：存在 blocked 时 hook 应报告第一个阻止原因，
+	// 因为 blocked 需要人工介入，不是跑一次 sync 就能修复的。
 	if blocked > 0 {
 		for _, s := range slots {
 			if s.State == model.StateBlocked {
@@ -163,7 +175,7 @@ func HookJSON(w io.Writer, slots []model.Slot) {
 	writeJSON(w, env)
 }
 
-// DescribeJSON renders the capability description.
+// DescribeJSON 渲染工具能力描述（命令、状态、错误码、格式与限制）。
 func DescribeJSON(w io.Writer, version string, cfg ConfigInfo) {
 	writeJSON(w, describeEnvelope{
 		Schema: SchemaVersion, Tool: ToolName, Version: version,
@@ -181,7 +193,7 @@ func DescribeJSON(w io.Writer, version string, cfg ConfigInfo) {
 	})
 }
 
-// ValueOut converts a fact value to its JSON-typed form.
+// ValueOut 把事实值转换为 JSON 原生类型（数字保留字面量精度，避免 float 截断）。
 func ValueOut(v model.Value) any {
 	switch v.Kind {
 	case model.KindNumber:
@@ -193,18 +205,25 @@ func ValueOut(v model.Value) any {
 	}
 }
 
-// GetRow is one managed location in get output.
+// GetRow 是 get 输出中的一行受管位置。
 type GetRow struct {
-	ID      string
-	File    string
-	Format  string
+	// ID 是 file#locator 形式的稳定标识。
+	ID string
+	// File 是受管文件相对路径。
+	File string
+	// Format 是定位格式。
+	Format string
+	// Locator 是文件内定位片段。
 	Locator string
-	State   string
-	Code    string
-	From    string
+	// State 是槽位状态。
+	State string
+	// Code 是 blocked 时的原因码。
+	Code string
+	// From 是文件中当前的取值。
+	From string
 }
 
-// Label is the state label: the blocked code for blocked rows, else the state.
+// Label 是状态标签：blocked 行显示原因码，其余显示状态本身。
 func (r GetRow) Label() string {
 	if r.State == string(model.StateBlocked) {
 		return r.Code
@@ -244,7 +263,7 @@ type getEnvelope struct {
 	Summary getSummaryJSON  `json:"summary"`
 }
 
-// GetJSON renders get --json.
+// GetJSON 渲染 get --json。
 func GetJSON(w io.Writer, version, key string, value model.Value, rows []GetRow) {
 	targets := make([]getTargetJSON, 0, len(rows))
 	ok, drift, blocked := 0, 0, 0
@@ -263,19 +282,26 @@ func GetJSON(w io.Writer, version, key string, value model.Value, rows []GetRow)
 		Fact: getFactJSON{Key: key, Value: ValueOut(value)}, Targets: targets, Summary: getSummaryJSON{OK: ok, Drift: drift, Blocked: blocked}})
 }
 
-// ListFactRow is one fact row in list output.
+// ListFactRow 是 list 输出中的一行事实。
 type ListFactRow struct {
-	Key   string
+	// Key 是事实 key。
+	Key string
+	// Value 是事实值。
 	Value model.Value
+	// Files 是引用该事实的目标数量。
 	Files int
 }
 
-// ListFileRow is one managed file row in list --files output.
+// ListFileRow 是 list --files 输出中的一行受管文件。
 type ListFileRow struct {
-	File    string
-	Format  string
+	// File 是受管文件相对路径。
+	File string
+	// Format 是定位格式。
+	Format string
+	// Locator 是给人看的定位片段。
 	Locator string
-	Fact    string
+	// Fact 是该位置对应的事实 key。
+	Fact string
 }
 
 type listFactJSON struct {
@@ -301,7 +327,7 @@ type listEnvelope struct {
 	Files   []listFileJSON `json:"files,omitempty"`
 }
 
-// ListJSON renders list --json.
+// ListJSON 渲染 list --json；facts 与 files 只有一个非空。
 func ListJSON(w io.Writer, version string, facts []ListFactRow, files []ListFileRow) {
 	env := listEnvelope{Schema: SchemaVersion, Tool: ToolName, Version: version, Command: "list", OK: true}
 	for _, f := range facts {
@@ -313,12 +339,16 @@ func ListJSON(w io.Writer, version string, facts []ListFactRow, files []ListFile
 	writeJSON(w, env)
 }
 
-// SlotInfo describes the slot a maintenance command registered or repaired.
+// SlotInfo 描述维护命令登记或修复的槽位。
 type SlotInfo struct {
-	ID    string `json:"id"`
-	Fact  string `json:"fact"`
+	// ID 是 file#locator 形式的稳定标识。
+	ID string `json:"id"`
+	// Fact 是该槽位对应的事实 key。
+	Fact string `json:"fact"`
+	// State 是命令执行后的状态。
 	State string `json:"state"`
-	To    string `json:"to,omitempty"`
+	// To 是仍需写入的目标值（drift 时才有意义）。
+	To string `json:"to,omitempty"`
 }
 
 type maintenanceEnvelope struct {
@@ -335,7 +365,7 @@ type maintenanceEnvelope struct {
 	Diff    string    `json:"diff,omitempty"`
 }
 
-// MaintenanceJSON renders the shared maintenance command envelope.
+// MaintenanceJSON 渲染 set/unset/attach/detach 共用的维护命令结果。
 func MaintenanceJSON(w io.Writer, version, command string, changed bool, key string, value any, slot *SlotInfo, removed *int, diff string) {
 	writeJSON(w, maintenanceEnvelope{Schema: SchemaVersion, Tool: ToolName, Version: version, Command: command, OK: true,
 		Changed: changed, Key: key, Value: value, Slot: slot, Removed: removed, Diff: diff})

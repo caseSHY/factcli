@@ -19,6 +19,7 @@ import (
 	"facts/internal/write"
 )
 
+// saveConfig 在 dry-run 时只渲染 diff，否则原子写回配置并报告是否变化。
 func saveConfig(root string, next *config.Config, dryRun bool) (changed bool, diff string, err error) {
 	if dryRun {
 		diff, err = config.Diff(root, next)
@@ -28,6 +29,7 @@ func saveConfig(root string, next *config.Config, dryRun bool) (changed bool, di
 	return changed, "", err
 }
 
+// printDiff 输出 diff；没有变化时输出 no changes。
 func printDiff(w io.Writer, diff string) {
 	if strings.TrimSpace(diff) == "" {
 		fmt.Fprintln(w, "no changes")
@@ -36,6 +38,7 @@ func printDiff(w io.Writer, diff string) {
 	fmt.Fprint(w, diff)
 }
 
+// sortedTargets 返回按 (file, fact, locator) 排序的目标副本。
 func sortedTargets(cfg *config.Config) []model.Target {
 	out := append([]model.Target(nil), cfg.Targets...)
 	sort.Slice(out, func(i, j int) bool {
@@ -51,6 +54,7 @@ func sortedTargets(cfg *config.Config) []model.Target {
 	return out
 }
 
+// targetsForFact 返回引用指定事实的全部目标（保持配置中的原始顺序）。
 func targetsForFact(cfg *config.Config, fact string) []model.Target {
 	var out []model.Target
 	for _, t := range cfg.Targets {
@@ -61,6 +65,7 @@ func targetsForFact(cfg *config.Config, fact string) []model.Target {
 	return out
 }
 
+// stateLabel 返回槽位的展示标签：blocked 显示原因码，其余显示状态。
 func stateLabel(slot model.Slot) string {
 	if slot.State == model.StateBlocked {
 		return slot.Code
@@ -68,6 +73,7 @@ func stateLabel(slot model.Slot) string {
 	return string(slot.State)
 }
 
+// runGet 实现 get 命令：查询事实值及其全部副本的状态。
 func runGet(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("get")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -109,6 +115,7 @@ func runGet(args []string, cfgPath, version string, stdout, stderr io.Writer) in
 	return 0
 }
 
+// runList 实现 list 命令：默认列出事实，--files 列出受管位置。
 func runList(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("list")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -157,6 +164,7 @@ func runList(args []string, cfgPath, version string, stdout, stderr io.Writer) i
 	return 0
 }
 
+// buildValue 按 --type 把命令行文本转换为事实值。
 func buildValue(raw, typ string) (model.Value, error) {
 	switch typ {
 	case "string":
@@ -177,6 +185,7 @@ func buildValue(raw, typ string) (model.Value, error) {
 	return model.Value{}, errs.New(errs.EArgs, "--type 必须是 string / number / boolean")
 }
 
+// runSet 实现 set 命令：加锁后克隆配置、写入事实并原子保存。
 func runSet(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("set")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -203,10 +212,12 @@ func runSet(args []string, cfgPath, version string, stdout, stderr io.Writer) in
 	if err := config.ValidateValue(value); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
-	_, cfgFile, cfg, err := loadRepo(cfgPath)
+	_, cfgFile, cfg, release, err := lockRepoConfig(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	defer release()
+	// 先改克隆出的副本，保存成功后才影响磁盘上的配置。
 	next := cfg.Clone()
 	next.Facts[key] = value
 	changed, diff, err := saveConfig(cfgFile, next, *dryRun)
@@ -223,6 +234,7 @@ func runSet(args []string, cfgPath, version string, stdout, stderr io.Writer) in
 	return 0
 }
 
+// runUnset 实现 unset 命令：删除事实；仍被引用时要求 --cascade。
 func runUnset(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("unset")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -239,10 +251,11 @@ func runUnset(args []string, cfgPath, version string, stdout, stderr io.Writer) 
 	if err := config.ValidateKey(key); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
-	_, cfgFile, cfg, err := loadRepo(cfgPath)
+	_, cfgFile, cfg, release, err := lockRepoConfig(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	defer release()
 	next := cfg.Clone()
 	removed := 0
 	if _, ok := next.Facts[key]; ok {
@@ -253,6 +266,7 @@ func runUnset(args []string, cfgPath, version string, stdout, stderr io.Writer) 
 			}
 		}
 		if refs > 0 && !*cascade {
+			// 仍被目标引用时默认拒绝删除，避免配置中出现悬挂引用。
 			return fail(stderr, errs.New(errs.EInUse, "事实 %q 仍被 %d 个目标引用，使用 --cascade 一并删除", key, refs))
 		}
 		delete(next.Facts, key)
@@ -286,6 +300,7 @@ func runUnset(args []string, cfgPath, version string, stdout, stderr io.Writer) 
 	return 0
 }
 
+// plural 按数量选择单数/复数文案。
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return one
@@ -293,10 +308,12 @@ func plural(n int, one, many string) string {
 	return many
 }
 
+// sameLocation 报告两个目标是否指向同一文件中的同一位置。
 func sameLocation(a, b model.Target) bool {
 	return a.File == b.File && a.SortLocator() == b.SortLocator()
 }
 
+// inferFormat 按扩展名推断定位格式；无法推断时提示改用 --format/--pattern。
 func inferFormat(file string) (string, error) {
 	switch strings.ToLower(path.Ext(file)) {
 	case ".json":
@@ -310,6 +327,7 @@ func inferFormat(file string) (string, error) {
 	return "", errs.New(errs.EFormat, "无法推断 %s 的格式；请给 --format 或 --pattern", file)
 }
 
+// attachArgError 校验 attach 参数与 format 的组合是否自洽。
 func attachArgError(t model.Target, appendMarker bool) error {
 	switch t.Format {
 	case model.FormatJSON, model.FormatJSON5:
@@ -339,6 +357,7 @@ func attachArgError(t model.Target, appendMarker bool) error {
 	return nil
 }
 
+// attachHint 返回登记后仍 blocked 时的操作提示。
 func attachHint(t model.Target) string {
 	if t.Format == model.FormatMarker {
 		return "使用 --append 在文末补标记，或手工添加 [" + t.MarkerName() + "] 标记"
@@ -346,6 +365,7 @@ func attachHint(t model.Target) string {
 	return "检查 --path / --pattern 是否与文件内容匹配"
 }
 
+// appendMarkerLine 在目标文件末尾追加一行 marker（必要时先补换行），原子写回。
 func appendMarkerLine(root string, t model.Target, v model.Value) error {
 	abs := filepath.Join(root, filepath.FromSlash(t.File))
 	content, err := os.ReadFile(abs)
@@ -358,6 +378,7 @@ func appendMarkerLine(root string, t model.Target, v model.Value) error {
 	}
 	var buf bytes.Buffer
 	buf.Write(content)
+	// 原文件末尾没有换行时先补一个，避免把新标记拼到上一行内容后面。
 	if len(content) > 0 && content[len(content)-1] != '\n' {
 		buf.WriteByte('\n')
 	}
@@ -369,6 +390,7 @@ func appendMarkerLine(root string, t model.Target, v model.Value) error {
 	return nil
 }
 
+// runAttach 实现 attach 命令：登记一个位置，可选补 marker 并立即修复该槽位。
 func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("attach")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -392,10 +414,11 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 		return fail(stderr, errs.New(errs.EArgs, "attach 必须给 --fact"))
 	}
 	file := path.Clean(filepath.ToSlash(positionals[0]))
-	root, cfgFile, cfg, err := loadRepo(cfgPath)
+	root, cfgFile, cfg, release, err := lockRepoConfig(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	defer release()
 	value, ok := cfg.Facts[*fact]
 	if !ok {
 		return fail(stderr, errs.New(errs.ENotFound, "事实 %q 不存在", *fact))
@@ -413,6 +436,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 	if err := config.ValidateTarget(cfg, t); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
+	// 同一文件 + 同一 locator 视为已登记；覆盖必须显式给 --replace。
 	dup := -1
 	for i, existing := range cfg.Targets {
 		if sameLocation(existing, t) {
@@ -434,6 +458,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 		return fail(stderr, err)
 	}
 	slot := res.Slots[0]
+	// --append：仅在目标缺失时于文末补一行标记，然后重新求值确认。
 	if *appendMarker && !*dryRun && slot.State == model.StateBlocked && slot.Code == errs.BlockMissing {
 		if err := appendMarkerLine(root, t, value); err != nil {
 			return fail(stderr, err)
@@ -447,6 +472,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	// --sync：登记成功后立即修复该槽位的 drift。
 	if *afterSync && !*dryRun && slot.State == model.StateDrift {
 		if err := applySync(root, res); err != nil {
 			return fail(stderr, err)
@@ -470,9 +496,15 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 			fmt.Fprintf(stdout, "hint  %s\n", attachHint(t))
 		}
 	}
+	// 显式请求 --append / --sync 后仍未恢复正常，属于命令失败，不能静默返回 0。
+	if (*appendMarker || *afterSync) && !*dryRun && slot.State != model.StateOK {
+		return fail(stderr, errs.New(errs.EIO, "%s#%s 追加/同步后仍未恢复正常（%s）",
+			slot.Target.File, slot.Target.Locator(), stateLabel(slot)))
+	}
 	return 0
 }
 
+// runDetach 实现 detach 命令：按文件（可选限定 fact）移除登记项。
 func runDetach(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("detach")
 	jsonOut := fs.Bool("json", false, "JSON output")
@@ -486,12 +518,14 @@ func runDetach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 		return fail(stderr, errs.New(errs.EArgs, "detach 需要一个文件参数"))
 	}
 	file := path.Clean(filepath.ToSlash(positionals[0]))
-	_, cfgFile, cfg, err := loadRepo(cfgPath)
+	_, cfgFile, cfg, release, err := lockRepoConfig(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	defer release()
 	next := cfg.Clone()
 	removed := 0
+	// 原地过滤复用克隆后的切片，未命中的登记项保持原顺序。
 	kept := next.Targets[:0]
 	for _, t := range next.Targets {
 		if t.File == file && (*fact == "" || t.Fact == *fact) {

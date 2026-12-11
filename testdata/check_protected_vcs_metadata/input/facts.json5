@@ -1,0 +1,7 @@
+{
+  version: 1,
+  facts: { v: "1" },
+  targets: [
+    { fact: 'v', file: '.hg/config', format: 'pattern', pattern: 'repositoryformatversion = *' },
+  ],
+}

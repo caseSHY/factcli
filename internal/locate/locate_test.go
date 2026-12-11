@@ -163,3 +163,18 @@ func TestPattern(t *testing.T) {
 		t.Fatalf("bad template code = %s", code)
 	}
 }
+
+// TestMarkerStandaloneCommentOnly 验证 marker 行注释只接受独立注释行，
+// 避免把代码字符串里的伪标记误判为受管位置。
+func TestMarkerStandaloneCommentOnly(t *testing.T) {
+	if code := locateErrCode(t, "x = \"# [app.version]1.0[/app.version]\"\n", markerTarget("demo.py", "")); code != locate.CodeMissing {
+		t.Fatalf("字符串中的伪标记应为 missing，实际 %s", code)
+	}
+	if code := locateErrCode(t, "echo hi # [app.version]1.0[/app.version]\n", markerTarget("scripts/a.sh", "")); code != locate.CodeMissing {
+		t.Fatalf("代码行尾注释中的标记应为 missing，实际 %s", code)
+	}
+	got := locateOne(t, "    # [app.version]1.9.0[/app.version]\n", markerTarget("scripts/a.sh", ""))
+	if len(got) != 1 || got[0] != "1.9.0" {
+		t.Fatalf("缩进的独立注释行应命中，实际 %v", got)
+	}
+}

@@ -17,6 +17,15 @@ jobs:
           go-version: stable
       - name: vet and test
         run: go vet ./... && go test ./...
+      - name: verify tag matches version source
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          source_version=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)
+          if [ "$version" != "$source_version" ]; then
+            echo "tag $version 与 internal/version/version.go ($source_version) 不一致" >&2
+            exit 1
+          fi
       - name: cross compile
         run: |
           set -eu

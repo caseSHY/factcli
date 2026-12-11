@@ -8,6 +8,7 @@ import (
 	"facts/internal/model"
 )
 
+// slotCount 渲染槽位数量短语（处理单复数）。
 func slotCount(n int, suffix string) string {
 	if n == 1 {
 		return "1 slot " + suffix
@@ -15,6 +16,7 @@ func slotCount(n int, suffix string) string {
 	return fmt.Sprintf("%d slots %s", n, suffix)
 }
 
+// fileCount 渲染文件数量短语（处理单复数）。
 func fileCount(n int) string {
 	if n == 1 {
 		return "1 file"
@@ -22,6 +24,7 @@ func fileCount(n int) string {
 	return fmt.Sprintf("%d files", n)
 }
 
+// countsText 把各状态数量渲染为 "N ok, N drift, N blocked" 形式。
 func countsText(ok, drift, blocked int) string {
 	var parts []string
 	if ok > 0 {
@@ -36,6 +39,7 @@ func countsText(ok, drift, blocked int) string {
 	return strings.Join(parts, ", ")
 }
 
+// nonOK 返回所有非 ok 状态的槽位。
 func nonOK(slots []model.Slot) []model.Slot {
 	out := make([]model.Slot, 0, len(slots))
 	for _, s := range slots {
@@ -46,7 +50,9 @@ func nonOK(slots []model.Slot) []model.Slot {
 	return out
 }
 
+// writeSlotLines 按状态、ID、明细三列对齐输出槽位行。
 func writeSlotLines(w io.Writer, slots []model.Slot) {
+	// 先算最宽 ID，保证同一批输出的明细列对齐。
 	width := 0
 	for _, s := range slots {
 		if n := len(s.ID()); n > width {
@@ -56,6 +62,7 @@ func writeSlotLines(w io.Writer, slots []model.Slot) {
 	for _, s := range slots {
 		detail := ""
 		if s.State == model.StateBlocked {
+			// blocked 行显示原因码与提示；其余行显示当前值 → 目标值。
 			detail = s.Code + ": " + s.Hint
 		} else {
 			detail = s.From + " → " + s.To
@@ -64,7 +71,7 @@ func writeSlotLines(w io.Writer, slots []model.Slot) {
 	}
 }
 
-// CheckText renders check output.
+// CheckText 渲染 check 的文本输出：一致时只输出一行，否则列出非 ok 槽位与统计。
 func CheckText(w io.Writer, slots []model.Slot) {
 	bad := nonOK(slots)
 	if len(bad) == 0 {
@@ -76,7 +83,7 @@ func CheckText(w io.Writer, slots []model.Slot) {
 	fmt.Fprintf(w, "%d slots: %s\n", len(slots), countsText(ok, drift, blocked))
 }
 
-// SyncText renders sync output after a successful write (or dry-run).
+// SyncText 渲染 sync 成功写入（或 --dry-run）后的文本输出。
 func SyncText(w io.Writer, slots []model.Slot, dryRun bool) {
 	ok, drift, blocked := countStates(slots)
 	if blocked > 0 {
@@ -101,7 +108,7 @@ func SyncText(w io.Writer, slots []model.Slot, dryRun bool) {
 	fmt.Fprintf(w, "%s across %s\n", slotCount(drift, verb), fileCount(len(files)))
 }
 
-// DescribeText renders the capability description as text.
+// DescribeText 以文本形式渲染工具能力描述。
 func DescribeText(w io.Writer, version string, cfg ConfigInfo) {
 	fmt.Fprintf(w, "facts %s\n", version)
 	fmt.Fprintln(w, "commands: check sync get list set unset attach detach describe")
@@ -113,7 +120,7 @@ func DescribeText(w io.Writer, version string, cfg ConfigInfo) {
 	fmt.Fprintln(w, "limits: maxFileBytes=2097152 maxPatternChars=256")
 }
 
-// GetText renders get output.
+// GetText 渲染 get 的文本输出：事实值外加每个受管位置的状态。
 func GetText(w io.Writer, key string, value model.Value, rows []GetRow) {
 	fmt.Fprintf(w, "%s = %s\n", key, value.Literal())
 	if len(rows) == 0 {
@@ -138,6 +145,7 @@ func GetText(w io.Writer, key string, value model.Value, rows []GetRow) {
 	fmt.Fprintf(w, "%s: %s\n", fileCount(len(rows)), getCounts(rows))
 }
 
+// getCounts 渲染 get 输出的状态/原因码统计。
 func getCounts(rows []GetRow) string {
 	counts := map[string]int{}
 	for _, r := range rows {
@@ -162,7 +170,7 @@ func getCounts(rows []GetRow) string {
 	return strings.Join(parts, ", ")
 }
 
-// ListFactsText renders list output (one row per fact).
+// ListFactsText 渲染 list 的文本输出（每行一个事实）。
 func ListFactsText(w io.Writer, rows []ListFactRow) {
 	keyW, valueW := 0, 0
 	for _, r := range rows {
@@ -173,7 +181,7 @@ func ListFactsText(w io.Writer, rows []ListFactRow) {
 	}
 }
 
-// ListFilesText renders list --files output (one row per target).
+// ListFilesText 渲染 list --files 的文本输出（每行一个目标）。
 func ListFilesText(w io.Writer, rows []ListFileRow) {
 	fileW, formatW := 0, 0
 	for _, r := range rows {
@@ -184,6 +192,7 @@ func ListFilesText(w io.Writer, rows []ListFileRow) {
 	}
 }
 
+// maxInt 返回两个整数中的较大者。
 func maxInt(a, b int) int {
 	if a > b {
 		return a

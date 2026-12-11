@@ -15,11 +15,13 @@
 > 九个命令的每个参数、定位器语法、判定与退出码、JSON / Hook 契约、Agent 集成、FAQ。
 
 - **零格式损失**：不重新序列化目标文件。注释、缩进、key 顺序、引号风格、BOM、CRLF 原样保留。
+- **安全写入**：`sync` 采用两阶段提交（全部临时文件就绪后统一 rename，失败回滚），
+  受管路径不得是 `.git/` 等版本库元数据。
 - **判定可枚举**：每个位置只会是 `ok` / `drift` / `blocked`，对应退出码 `0` / `1` / `2`。
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.2.a`（版本策略见下）。
+版本：`0.0.3.a`（版本策略见下）。
 
 ---
 
@@ -33,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.2.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.3.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -92,9 +94,11 @@ all consistent
 - **默认文件名 `facts.json5`**，兼容旧名 `facts.json`；从当前目录向上查找，
   每个目录先 `facts.json5` 后 `facts.json`。
 - **JSON5 语法**：`//` 与 `/* */` 注释、无引号 key、单引号、尾逗号、BOM、数字分隔符/十六进制。
+- **严格 JSON 与 JSON5 都会检测重复 key**（`E_CONFIG`）；事实值禁止换行与控制字符。
 - **`--config <file>`**：显式指定标准事实文件（命令任意位置可用），仓库根 = 该文件所在目录。
 - 读取完全支持注释；但 `set` / `unset` / `attach` / `detach` 会按规范形重写事实文件，
-  **不保留手写注释**；`check` / `sync` / `get` / `list` 从不改写事实文件。
+  **不保留手写注释**；`check` / `sync` / `get` / `list` 从不改写事实文件。维护命令对事实文件
+  加进程级排他锁，避免多 Agent 并发丢更新。
 - 规范形：`facts` 按 key 升序，`targets` 按 `(file, fact, locator)` 升序，2 空格缩进、LF、结尾换行。
 - 校验失败一律 `E_CONFIG`（退出 2），不做部分写入；值形似密钥直接拒绝。
 
@@ -136,8 +140,8 @@ all consistent
 | `detach` | 移除文件定位关系，绝不改目标文件 | 事实文件 |
 | `describe` | 输出工具能力与约束 | 否 |
 
-全局选项 `--config <file>`；其余参数、示例与输出格式见
-[用户手册 §5 命令参考](docs/USER_GUIDE.md#5-命令参考)。
+全局选项：`--config <file>` 指定标准事实文件，`--help/-h` 查看用法，`--version/-V` 查看版本。
+其余参数、示例与输出格式见 [用户手册 §5 命令参考](docs/USER_GUIDE.md#5-命令参考)。
 
 ```
 facts check   [--json] [--paths <p>...] [--fact <k>...] [--hook]
@@ -174,7 +178,8 @@ facts describe [--json]
 | `blocked` | 无法安全处理，需要人 | 2 |
 
 `blocked.code`：`missing` / `ambiguous` / `tampered` / `protected` / `encoding` / `too_large`。
-保护清单（锁文件、生成物、依赖目录、二进制、>2 MiB、符号链接逃逸）命中即阻断，不静默跳过。
+保护清单（锁文件、生成物、依赖目录、版本库元数据 `.git/` `.hg/` `.svn/`、二进制、>2 MiB、
+符号链接逃逸）命中即阻断，不静默跳过。
 `sync` 的退出码取写入前的状态；`--require-clean` 基于 `git show HEAD:<file>` 保护人工修改。
 
 细节见 [用户手册 §7](docs/USER_GUIDE.md#7-判定退出码与保护清单) 与
@@ -187,7 +192,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.2.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.3.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -221,7 +226,9 @@ Agent 决定如何理解和执行，factcli 保证约定的事实在文件中保
 
 ```sh
 make vet        # go vet ./...
-make test       # go test ./...（26 个黄金用例 + 单元测试）
+make test       # go test ./...（黄金用例 + 单元测试）
+make race       # 竞态检测
+make fuzz       # JSON5/定位器模糊测试
 make cross      # 4 平台交叉编译
 make verify     # 校验 describe --json 版本与 ldflags 注入一致
 ```
@@ -231,8 +238,8 @@ make verify     # 校验 describe --json 版本与 ldflags 注入一致
 
 | 基准 | 结果 |
 |---|---|
-| 完整判定 `BenchmarkCheck` | ≈ 1.6 ms/op，284 KB/op，3.4k allocs/op |
-| 配置加载 `BenchmarkConfigLoad` | ≈ 0.39 ms/op，508 KB/op，2.6k allocs/op |
+| 完整判定 `BenchmarkCheck` | ≈ 1.59 ms/op，284 KB/op，3.4k allocs/op |
+| 配置加载 `BenchmarkConfigLoad` | ≈ 0.79 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
 | CLI `facts check --json`（含进程启动，500 Slot） | ≈ 6.5 ms |
 | CLI `facts describe --json` | ≈ 3.9 ms |
 
@@ -240,6 +247,15 @@ make verify     # 校验 describe --json 版本与 ldflags 注入一致
 配置跳过归一化；文件只打开一次、符号链接目录解析缓存；仅 drift 文件计算哈希。
 
 模块 `go.mod` 无任何 `require`；Go 1.22+。
+
+### 工程质量
+
+- 版本号唯一来源 `internal/version/version.go`；Makefile、测试、CI、release 均从它或 tag 派生。
+- CI：Go 1.22 + stable 双版本 vet/test、`-race`、JSON5/定位器 fuzz、四平台交叉编译；
+  release 工作流校验 tag 与版本源一致后构建并上传产物。
+- 工程文档：[CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) ·
+  [SECURITY.md](SECURITY.md) · [JSON Schema](schema/facts.schema.json) ·
+  [pre-commit 示例](examples/pre-commit-config.yaml) · [English README](README.en.md)
 
 ### 项目结构
 
@@ -264,19 +280,22 @@ docs/               设计文档、用户手册、早期原型
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.2.a`）。发布后**只允许修改 `x` 位的数字**：
-`0.0.1.a` → `0.0.2.a` → `0.0.3.a`。
+版本号形如 `0.0.x.a`（当前 `0.0.3.a`）。发布后**只允许修改 `x` 位的数字**：
+`0.0.1.a` → `0.0.2.a` → `0.0.3.a` → `0.0.4.a`。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
-发布 tag 与二进制注入版本相同。升版需同步的位置见
-[用户手册 §15](docs/USER_GUIDE.md#15-版本策略)。
+发布 tag 与二进制注入版本相同。版本号唯一来源是 `internal/version/version.go`，
+升版流程见 [CONTRIBUTING.md](CONTRIBUTING.md#版本号)。
 
 ## 文档
 
 - [用户手册（完整）](docs/USER_GUIDE.md)
+- [English README](README.en.md)
 - [设计文档 2.0](docs/DESIGN.md)
 - [实现任务书](docs/TASK.md)
 - [已知偏差与实现决定](TODO.md)
+- [路线图](docs/ROADMAP.md)
+- [示例仓库](examples/basic)
 
 ## License
 

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/caseSHY/factcli/schema/facts.schema.json",
+  "title": "factcli facts file",
+  "description": "事实文件（facts.json5 / facts.json）的 JSON Schema。注意：JSON5 注释与无引号 key 需先归一化为严格 JSON 后再用本 schema 校验。",
+  "type": "object",
+  "required": ["version", "facts"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "facts": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean"],
+        "not": { "type": "null" }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["fact", "file", "format"],
+        "additionalProperties": false,
+        "properties": {
+          "fact": { "type": "string", "minLength": 1 },
+          "file": { "type": "string", "minLength": 1 },
+          "format": { "enum": ["json", "json5", "marker", "pattern"] },
+          "path": { "type": "string" },
+          "marker": { "type": "string" },
+          "pattern": { "type": "string" },
+          "encode": { "enum": ["json", "raw"] }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "format": { "enum": ["json", "json5"] } } },
+            "then": { "required": ["path"] }
+          },
+          {
+            "if": { "properties": { "format": { "const": "pattern" } } },
+            "then": { "required": ["pattern"] }
+          }
+        ]
+      }
+    }
+  }
+}

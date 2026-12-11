@@ -1,0 +1,48 @@
+# Changelog
+
+本文件按时间倒序记录对外可见变化。版本号格式 `0.0.x.a`，发布后只允许修改 `x` 位。
+
+## [0.0.3.a] - 2026-12-11
+
+### Fixed（安全与正确性）
+- 禁止把 `.git/`、`.hg/`、`.svn/` 等版本库元数据目录登记为受管文件（`blocked: protected`），
+  避免 `sync` 改写 Git 配置/hook。
+- marker 行注释只接受独立注释行；代码字符串中的伪标记不再被识别为受管位置，
+  避免误改源码字符串。文档同步说明该收紧规则。
+- 严格 JSON 事实文件也检测重复 key（与 JSON5 路径一致），不再静默 last-wins。
+- `sync` 改为两阶段提交：先为全部文件准备临时文件，全部就绪后统一 rename；
+  中途失败会回滚已替换文件，不再出现“只写了一部分目标文件”。
+- 维护命令（`set`/`unset`/`attach`/`detach`）对事实文件加进程级排他锁，
+  防止多 Agent/多进程并发读改写丢更新。
+- `attach --append/--sync` 显式请求后若最终仍非 `ok`，命令以非 0 退出；
+  marker 目标的事实值包含闭合标记会在配置校验阶段被拒绝（`E_CONFIG`）。
+
+### Engineering
+- 版本号改为单一来源 `internal/version/version.go`；Makefile/测试/CI/release 均从该文件或 tag 校验。
+- 新增中文用户帮助：`facts --help`、`facts <cmd> --help`、`facts --version`。
+- 原子写补充目录项 fsync；写入完成后尽力持久化 rename。
+- 新增 JSON5/定位器模糊测试、竞态检测 CI、Go 1.22 + stable 双版本 CI、
+  release tag 与版本源一致性校验。
+- 实现代码补充中文注释；新增 CONTRIBUTING / SECURITY / CHANGELOG / issue 模板 /
+  PR 模板 / JSON Schema / pre-commit 示例 / 英文 README。
+- 新增回归用例：VCS 元数据保护、marker 字符串误判、严格 JSON 重复 key、
+  配置锁、两阶段回滚、不安全 append、help/version。
+
+## [0.0.2.a] - 2026-12-11
+
+### Added
+- 默认事实文件改为 JSON5 `facts.json5`，支持注释、无引号 key、单引号、尾逗号、BOM、
+  十六进制/下划线数字；兼容旧 `facts.json`。
+- 全局 `--config <file>` 指定标准事实文件；`describe --json` 暴露配置发现能力。
+- 新增完整用户手册 `docs/USER_GUIDE.md`。
+- 统一 `internal/json5` 引擎，定位器与配置解析共用；检查性能显著提升。
+
+### Changed
+- 维护命令按规范形重写事实文件时不再保留手写注释（check/sync/get/list 不改事实文件）。
+
+## [0.0.1.a] - 2026-12-11
+
+### Added
+- 首个公开版本：check/sync/get/list/set/unset/attach/detach/describe 九个命令，
+  JSON/JSON5 路径、marker、pattern 三种定位器，三态判定与退出码，
+  锁文件/生成物/二进制/越界保护，原子写与 `--require-clean` Git 基线。

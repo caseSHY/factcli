@@ -10,11 +10,18 @@ import (
 	"facts/internal/model"
 )
 
+// markerStyle 描述某类文件接受哪种 marker 注释语法。
 type markerStyle struct {
+	// html 为 true 时使用 <!--[name]--> 形式，否则用行注释前缀。
 	html bool
+	// line 是行注释前缀，如 "//" 或 "#"；html 为 true 时为空。
 	line string
 }
 
+// markerStyleFor 按文件扩展名（少量无扩展名文件名特判）查 marker 注释表。
+//
+// 扩展名不在表内说明 marker 写法没有共识，直接返回 E_FORMAT，避免生成
+// 目标文件语法无法识别的标记行。
 func markerStyleFor(file string) (markerStyle, error) {
 	base := path.Base(file)
 	switch strings.ToLower(path.Ext(base)) {
@@ -31,8 +38,10 @@ func markerStyleFor(file string) (markerStyle, error) {
 	return markerStyle{}, errs.New(errs.EFormat, "%s 的扩展名不在 marker 注释表内", file)
 }
 
+// markerLocator 按成对的注释标记定位取值区间。
 type markerLocator struct{}
 
+// Locate 根据文件类型选择 HTML 或行注释标记扫描。
 func (markerLocator) Locate(content []byte, t model.Target) ([]model.Span, error) {
 	name := t.MarkerName()
 	if name == "" {
@@ -48,6 +57,10 @@ func (markerLocator) Locate(content []byte, t model.Target) ([]model.Span, error
 	return lineMarkers(content, style.line, name)
 }
 
+// htmlMarkers 扫描形如 <!--[name]-->value<!--[/name]--> 的 HTML 注释标记。
+//
+// 逐个配对开闭标记：先遇到闭标记说明不成对；值里不允许嵌套开标记，也不允许
+// 跨行，防止把多个标记误连成一个大区间。
 func htmlMarkers(c []byte, name string) ([]model.Span, error) {
 	open := []byte("<!--[" + name + "]-->")
 	closeTag := []byte("<!--[/" + name + "]-->")
@@ -68,6 +81,7 @@ func htmlMarkers(c []byte, name string) ([]model.Span, error) {
 			return nil, ambiguousMsg("标记不成对")
 		}
 		value := c[valueStart : valueStart+rel]
+		// 值内再出现开标记说明标记嵌套，无法确定边界，按歧义处理。
 		if bytes.Contains(value, open) {
 			return nil, ambiguousMsg("标记嵌套")
 		}
@@ -83,6 +97,8 @@ func htmlMarkers(c []byte, name string) ([]model.Span, error) {
 	return spans, nil
 }
 
+// lineMarkers 扫描行注释形式的标记，例如 "# [name]value[/name]" 或
+// "// [name]value[/name]"；只扫描注释前缀出现在本行第一个非空白位置的行。
 func lineMarkers(c []byte, prefix, name string) ([]model.Span, error) {
 	open := []byte("[" + name + "]")
 	closeTag := []byte("[/" + name + "]")
@@ -93,8 +109,17 @@ func lineMarkers(c []byte, prefix, name string) ([]model.Span, error) {
 		for lineEnd < len(c) && c[lineEnd] != '\n' {
 			lineEnd++
 		}
-		if ci := bytes.Index(c[lineStart:lineEnd], []byte(prefix)); ci >= 0 {
-			base := lineStart + ci + len(prefix)
+		// 只接受“独立注释行”：注释前缀必须是本行第一个非空白 token。
+		// 这样可以避免把代码字符串里的 "# [name]..." 误判为受管标记；
+		// 标记应写在注释行内，而不是拼接在代码后面。
+		i := lineStart
+		for i < lineEnd && (c[i] == ' ' || c[i] == '\t') {
+			i++
+		}
+		if bytes.HasPrefix(c[i:lineEnd], []byte(prefix)) {
+			base := i + len(prefix)
+			// 同一行内可能有多组标记，用 offset 依次向后推进；
+			// 任何一组不成对或嵌套都让整行（乃至整个文件）按歧义失败。
 			offset := 0
 			for {
 				rest := c[base:lineEnd]
@@ -129,6 +154,7 @@ func lineMarkers(c []byte, prefix, name string) ([]model.Span, error) {
 	return spans, nil
 }
 
+// trimSpan 去掉区间首尾的 JSON5 空白，返回收紧后的值区间。
 func trimSpan(c []byte, start, end int) model.Span {
 	for start < end && json5.IsSpace(c[start]) {
 		start++
@@ -139,13 +165,14 @@ func trimSpan(c []byte, start, end int) model.Span {
 	return model.Span{Start: start, End: end}
 }
 
-// SupportsMarker reports whether file has a known comment style for markers.
+// SupportsMarker 报告 file 是否有已知的注释语法可用于 marker 定位。
 func SupportsMarker(file string) bool {
 	_, err := markerStyleFor(file)
 	return err == nil
 }
 
-// AppendMarkerLine returns the marker line (without newline) to append to file.
+// AppendMarkerLine 返回要追加到文件末尾的 marker 行（不含换行符）。
+// value 按 raw 形式原样拼接，调用方负责校验值中不含会破坏标记的字符。
 func AppendMarkerLine(file, name, value string) ([]byte, error) {
 	style, err := markerStyleFor(file)
 	if err != nil {

@@ -14,9 +14,10 @@ import (
 	"testing"
 
 	"facts/internal/cli"
+	buildversion "facts/internal/version"
 )
 
-const testVersion = "0.0.2.a"
+var testVersion = buildversion.Version
 
 func TestGolden(t *testing.T) {
 	cases, err := filepath.Glob("../../testdata/*")
@@ -337,5 +338,99 @@ func TestDescribeVersionInjection(t *testing.T) {
 	candidates, _ := cfg["candidates"].([]any)
 	if len(candidates) != 2 || candidates[0] != "facts.json5" || candidates[1] != "facts.json" {
 		t.Fatalf("config candidates = %v", cfg["candidates"])
+	}
+}
+
+// TestHelpAndVersion 验证全局帮助、版本与未知命令提示。
+func TestHelpAndVersion(t *testing.T) {
+	out, _, code := runIn(".", "--help")
+	if code != 0 || !strings.Contains(out, "用法:") {
+		t.Fatalf("--help: code=%d out=%q", code, out)
+	}
+	out, _, code = runIn(".", "check", "--help")
+	if code != 0 || !strings.Contains(out, "命令:") {
+		t.Fatalf("check --help: code=%d out=%q", code, out)
+	}
+	out, _, code = runIn(".", "--version")
+	if code != 0 || !strings.Contains(out, buildversion.Version) {
+		t.Fatalf("--version: code=%d out=%q", code, out)
+	}
+	_, errOut, code := runIn(".", "no-such-command")
+	if code != 2 || !strings.Contains(errOut, "未知命令") || !strings.Contains(errOut, "--help") {
+		t.Fatalf("未知命令: code=%d stderr=%q", code, errOut)
+	}
+}
+
+// TestSyncAtomicRollback 验证 sync 多文件失败时不会留下部分写入。
+func TestSyncAtomicRollback(t *testing.T) {
+	work := t.TempDir()
+	writeFile := func(rel, data string) {
+		t.Helper()
+		path := filepath.Join(work, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("facts.json", `{"version":1,"facts":{"v":"1"},"targets":[
+		{"fact":"v","file":"a.json","format":"json","path":"v"},
+		{"fact":"v","file":"z/data.json","format":"json","path":"v"}]}`)
+	writeFile("a.json", `{"v":"0"}`)
+	writeFile("z/data.json", `{"v":"0"}`)
+	if err := os.Chmod(filepath.Join(work, "z"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(filepath.Join(work, "z"), 0o755) }()
+
+	_, stderr, code := runIn(work, "sync")
+	if code != 2 {
+		t.Fatalf("sync 应失败退出 2，实际 %d，stderr=%s", code, stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(work, "a.json")); string(got) != `{"v":"0"}` {
+		t.Fatalf("失败后 a.json 被部分写入: %q", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(work, "z/data.json")); string(got) != `{"v":"0"}` {
+		t.Fatalf("失败后 z/data.json 被修改: %q", got)
+	}
+}
+
+// TestAttachAppendRejectsUnsafeValue 验证 append 前拒绝会破坏 marker 语法的值。
+func TestAttachAppendRejectsUnsafeValue(t *testing.T) {
+	work := t.TempDir()
+	writeF := func(rel, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(work, rel), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeF("facts.json5", `{version:1, facts:{'app.version': "1[/app.version]2"}, targets:[]}`)
+	writeF("run.sh", "#!/bin/sh\necho hi\n")
+	_, stderr, code := runIn(work, "attach", "run.sh", "--fact", "app.version", "--append")
+	if code != 2 || !strings.Contains(stderr, "E_CONFIG") {
+		t.Fatalf("不安全值应被拒绝: code=%d stderr=%q", code, stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(work, "run.sh")); string(got) != "#!/bin/sh\necho hi\n" {
+		t.Fatalf("失败后目标文件被修改: %q", got)
+	}
+}
+
+// TestVCSMetadataProtected 验证 .git 等版本库元数据目录被 blocked 保护。
+func TestVCSMetadataProtected(t *testing.T) {
+	work := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(work, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, ".git", "config"), []byte("[core]\nrepositoryformatversion = 0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "facts.json5"), []byte(`{version:1, facts:{v:"1"}, targets:[
+		{fact:'v', file:'.git/config', format:'pattern', pattern:'repositoryformatversion = *'}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, code := runIn(work, "check")
+	if code != 2 || !strings.Contains(stdout, "protected") || !strings.Contains(stdout, "版本库元数据") {
+		t.Fatalf("VCS 元数据应 blocked protected: code=%d stdout=%q", code, stdout)
 	}
 }

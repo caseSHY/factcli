@@ -1,0 +1,12 @@
+// 顶部说明：维护命令重写配置时应保留注释
+{
+  "version": 1,
+  "facts": {
+    // 应用版本
+    "app.version": "2.4.0" // 行尾注释
+  },
+  "targets": [
+    { "fact": "app.version", "file": "README.md", "format": "marker" }, // README 行尾注释
+    { "fact": "app.version", "file": "package.json", "format": "json", "path": "version" }
+  ]
+}

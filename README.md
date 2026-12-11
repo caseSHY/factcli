@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.5.a`（版本策略见下）。
+版本：`0.0.6.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.5.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.6.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -96,9 +96,9 @@ all consistent
 - **JSON5 语法**：`//` 与 `/* */` 注释、无引号 key、单引号、尾逗号、BOM、数字分隔符/十六进制。
 - **严格 JSON 与 JSON5 都会检测重复 key**（`E_CONFIG`）；事实值禁止换行与控制字符。
 - **`--config <file>`**：显式指定标准事实文件（命令任意位置可用），仓库根 = 该文件所在目录。
-- 读取完全支持注释；但 `set` / `unset` / `attach` / `detach` 会按规范形重写事实文件，
-  **不保留手写注释**；`check` / `sync` / `get` / `list` 从不改写事实文件。维护命令对事实文件
-  加进程级排他锁，避免多 Agent 并发丢更新。
+- `set` / `unset` / `attach` / `detach` 重写事实文件时**保留文件头、条目上方与行尾注释**
+  （按规范形重新排序/缩进，无法归属的游离注释不保证保留）；`check` / `sync` / `get` / `list`
+  从不改写事实文件。维护命令对事实文件加进程级排他锁，避免多 Agent 并发丢更新。
 - 规范形：`facts` 按 key 升序，`targets` 按 `(file, fact, locator)` 升序，2 空格缩进、LF、结尾换行。
 - 校验失败一律 `E_CONFIG`（退出 2），不做部分写入；值形似密钥直接拒绝。
 
@@ -192,7 +192,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.5.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.6.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -295,7 +295,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.5.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.6.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

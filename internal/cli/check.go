@@ -80,28 +80,49 @@ func runSync(args []string, cfgPath, version string, stdout, stderr io.Writer) i
 	if err != nil {
 		return fail(stderr, err)
 	}
-	_, drift, blocked := res.Counts()
+	beforeOK, drift, blocked := res.Counts()
+	afterOK, afterDrift, afterBlocked := beforeOK, drift, blocked
+	writtenFiles, writtenSlots := 0, 0
+	commandOK := blocked == 0
 	// 存在 blocked 时整批放弃写入：宁可全部不写，也不留下“修了一半”的状态。
 	if blocked == 0 && drift > 0 && !*dryRun {
 		if err := applySync(root, res); err != nil {
 			return fail(stderr, err)
 		}
+		writtenFiles, writtenSlots = countDrift(res)
 		// 写入后立即复核：sync 成功返回即代表受管位置已经一致，调用方无需再跑 check。
 		verify, err := check.Run(root, cfg, opts)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		if vDrift, vBlocked, _ := func() (int, int, int) { _, d, b := verify.Counts(); return d, b, 0 }(); vDrift > 0 || vBlocked > 0 {
+		afterOK, afterDrift, afterBlocked = verify.Counts()
+		if afterDrift > 0 || afterBlocked > 0 {
+			commandOK = false
 			return fail(stderr, errs.New(errs.EIO,
-				"写入后复核失败：仍有 %d drift / %d blocked，请人工检查", vDrift, vBlocked))
+				"写入后复核失败：仍有 %d drift / %d blocked，请人工检查", afterDrift, afterBlocked))
 		}
 	}
 	if *jsonOut {
-		report.CheckJSON(stdout, version, "sync", res.Slots)
+		report.SyncJSON(stdout, version, res.Slots,
+			beforeOK, drift, blocked, writtenFiles, writtenSlots,
+			afterOK, afterDrift, afterBlocked, commandOK)
 	} else {
 		report.SyncText(stdout, res.Slots, *dryRun)
 	}
 	return res.ExitCode()
+}
+
+// countDrift 统计 drift 槽位数量与涉及文件数（用于 sync 的 written 字段）。
+func countDrift(res *check.Result) (files, slots int) {
+	seen := map[string]bool{}
+	for _, s := range res.Slots {
+		if s.State != model.StateDrift {
+			continue
+		}
+		slots++
+		seen[s.Target.File] = true
+	}
+	return len(seen), slots
 }
 
 // applySync 以两阶段提交方式写入所有 drift 文件：

@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.5.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.6.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -91,7 +91,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.5.a" \
+  -ldflags "-s -w -X main.version=0.0.6.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -251,9 +251,16 @@ facts attach --config=build/facts.json5 package.json --fact app.version --path v
 - 2 空格缩进、LF、文件结尾一个换行；
 - 输出是合法 JSON，同时也是合法 JSON5（不含注释）。
 
-**注意**：规范形不保留手写注释。`check` / `sync` / `get` / `list` 不会改配置，注释安全；
-`set` / `unset` / `attach` / `detach` 会重写配置，注释随之消失。把长期说明放在
-README / 本手册 / 代码注释里，或只在事实文件中保留短期标记。
+**注释保留**：`check` / `sync` / `get` / `list` 不会改配置；
+`set` / `unset` / `attach` / `detach` 会按规范形重写（排序、缩进统一），但会保留：
+
+- 文件头注释（顶层对象之前）；
+- facts / targets 条目正上方的连续注释行；
+- 条目行尾注释；
+- 文件末尾注释。
+
+无法归属到具体条目的游离注释（例如顶层成员之间的注释）不保证保留。长期说明建议写入
+文件头或对应事实/目标上方。
 
 无实质变化时不写盘（`changed: false`），保证维护命令幂等。
 
@@ -438,7 +445,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.5.a",
+{"schema":1,"tool":"facts","version":"0.0.6.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -591,7 +598,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.5.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.6.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -599,8 +606,20 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
   {"id":"docs/conf.py#pattern","state":"blocked","code":"ambiguous","hint":"命中 2 处","next":null}]}
 ```
 
-约定：
+`sync` 额外输出三个阶段（`summary` 保留为写入前统计以兼容旧消费方）：
 
+```json
+{"schema":1,"tool":"facts","version":"<version>","command":"sync","ok":true,
+ "summary":{"ok":2,"drift":1,"blocked":0},
+ "before":{"ok":2,"drift":1,"blocked":0},
+ "written":{"files":1,"slots":1},
+ "after":{"ok":3,"drift":0,"blocked":0},
+ "slots":[...]}
+```
+
+- `before`：写入前统计；`written`：实际写入的文件/Slot 数；`after`：写入后复核统计。
+- `ok` 表示**命令是否成功完成**：无 blocked；写入后复核通过；`--dry-run` 允许保留 drift。
+- 退出码仍按写入前状态（drift 有过写入 → 1），与 JSON `ok` 含义不同，文档与 Agent 需分别处理。
 - `slots` 只含非 `ok` 项；排序按文件、locator 的码点顺序。
 - `from` / `to` 是原始 token（含引号），不是解码后的值。
 - drift 项带 `next: "facts sync"`；blocked 项 `next: null`，并带 `code` 与 `hint`。
@@ -609,7 +628,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.5.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.6.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -805,8 +824,9 @@ make race fuzz        # 竞态检测 + 模糊测试
 或直接用 `--config facts.json` 显式指定。
 
 **Q：注释会保留吗？**
-读取完全支持注释与 JSON5 语法。但 `set` / `unset` / `attach` / `detach` 会按规范形重写事实文件，
-**不会保留注释**；`check` / `sync` / `get` / `list` 从不动事实文件。长期说明建议放 README / 本手册。
+读取完全支持注释与 JSON5 语法。`set` / `unset` / `attach` / `detach` 重写事实文件时
+**保留文件头、条目上方与行尾注释**（按规范形重新排序）；无法归属的游离注释不保证保留。
+`check` / `sync` / `get` / `list` 从不改写事实文件。
 
 **Q：`check` 退出 2 怎么办？**
 看 `slots` 里的 `blocked.code` 与 `hint`。`missing`/`ambiguous` 通常是路径或标记写错；
@@ -835,7 +855,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.5.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.6.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

@@ -1,0 +1,1 @@
+attach package.json --fact app.version --path version

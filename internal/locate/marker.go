@@ -137,3 +137,21 @@ func trimSpan(c []byte, start, end int) model.Span {
 	}
 	return model.Span{Start: start, End: end}
 }
+
+// SupportsMarker reports whether file has a known comment style for markers.
+func SupportsMarker(file string) bool {
+	_, err := markerStyleFor(file)
+	return err == nil
+}
+
+// AppendMarkerLine returns the marker line (without newline) to append to file.
+func AppendMarkerLine(file, name, value string) ([]byte, error) {
+	style, err := markerStyleFor(file)
+	if err != nil {
+		return nil, err
+	}
+	if style.html {
+		return []byte("<!--[" + name + "]-->" + value + "<!--[/" + name + "]-->"), nil
+	}
+	return []byte(style.line + " [" + name + "]" + value + "[/" + name + "]"), nil
+}

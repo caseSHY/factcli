@@ -1,0 +1,1 @@
+error  E_IN_USE  事实 "app.version" 仍被 1 个目标引用，使用 --cascade 一并删除

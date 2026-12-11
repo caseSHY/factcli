@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "facts": {
+    "build.retries": 3
+  },
+  "targets": []
+}

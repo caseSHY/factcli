@@ -33,8 +33,18 @@ func Run(args []string, version string, stdout, stderr io.Writer) int {
 		return runSync(args[1:], version, stdout, stderr)
 	case "describe":
 		return runDescribe(args[1:], version, stdout, stderr)
-	case "get", "list", "set", "unset", "attach", "detach":
-		return fail(stderr, errs.New(errs.EArgs, "命令 %s 尚未实现", args[0]))
+	case "get":
+		return runGet(args[1:], version, stdout, stderr)
+	case "list":
+		return runList(args[1:], version, stdout, stderr)
+	case "set":
+		return runSet(args[1:], version, stdout, stderr)
+	case "unset":
+		return runUnset(args[1:], version, stdout, stderr)
+	case "attach":
+		return runAttach(args[1:], version, stdout, stderr)
+	case "detach":
+		return runDetach(args[1:], version, stdout, stderr)
 	default:
 		return fail(stderr, errs.New(errs.EArgs, "未知命令 %q", args[0]))
 	}
@@ -85,6 +95,32 @@ func parseFlags(fs *flag.FlagSet, args []string) error {
 		return errs.New(errs.EArgs, "%v", err)
 	}
 	return nil
+}
+
+// parseInterspersed parses flags and positional arguments in any order.
+// boolFlags names flags that take no value.
+func parseInterspersed(fs *flag.FlagSet, args []string, boolFlags map[string]bool) ([]string, error) {
+	var positionals, flags []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if !strings.HasPrefix(a, "-") || a == "-" {
+			positionals = append(positionals, a)
+			continue
+		}
+		flags = append(flags, a)
+		name := strings.TrimLeft(a, "-")
+		if strings.Contains(name, "=") || boolFlags[name] {
+			continue
+		}
+		if i+1 < len(args) {
+			i++
+			flags = append(flags, args[i])
+		}
+	}
+	if err := fs.Parse(flags); err != nil {
+		return nil, errs.New(errs.EArgs, "%v", err)
+	}
+	return positionals, nil
 }
 
 func loadRepo() (string, *config.Config, error) {

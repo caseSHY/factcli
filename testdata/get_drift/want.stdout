@@ -1,0 +1,4 @@
+app.version = "2.4.0"
+  README.md     marker  2.4.0     ok
+  package.json  json    "1.9.0"   drift
+2 files: 1 ok, 1 drift

@@ -1,5 +1,10 @@
 # factcli
 
+[![ci](https://github.com/caseSHY/factcli/actions/workflows/ci.yml/badge.svg)](https://github.com/caseSHY/factcli/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/caseSHY/factcli?label=release)](https://github.com/caseSHY/factcli/releases)
+[![Go](https://img.shields.io/badge/Go-1.22%2B-00ADD8)](https://go.dev)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Deterministic Fact Synchronization CLI.**
 
 `factcli` 保证仓库里同一个事实（版本号、API 地址、品牌色……）在所有出现的位置逐字节一致。
@@ -323,6 +328,17 @@ attach_append  detach_keeps_file  unset_in_use  require_clean_tampered
 版本号形如 `0.0.x.a`。发布后**只允许修改 `x` 位的数字**（例如 `0.0.1.a` → `0.0.2.a`）。
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
 发布 tag 与二进制注入版本相同。
+
+升级 `x` 时需要同步修改的位置：
+
+1. `cmd/facts/main.go` 的默认 `version`
+2. `Makefile` 的 `VERSION`
+3. `.github/workflows/ci.yml` 中 `make verify ... VERSION=`
+4. `.github/workflows/release.yml` 从 tag 自动取版本，无需修改
+5. `internal/cli/golden_test.go` 的 `testVersion`
+6. `README.md` 中的版本与示例
+
+然后 `make vet test cross verify`，提交，打 `v<version>` tag 并推送；release workflow 会构建并上传四平台产物。
 
 ## 仓库结构
 

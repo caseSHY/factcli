@@ -6,6 +6,13 @@
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
 
+## 已完成：0.0.11.a（Windows 支持）
+
+- Windows arm64/amd64 构建与发布（exe + zip）；Windows 真实运行 CI job。
+- `internal/config/lock_windows.go` 使用 LockFileEx 实现配置进程锁（与 Unix flock 对应）。
+- 跨平台测试适配（目录权限相关测试在 Windows 使用失败注入路径）。
+- `make cross`、CI cross、release workflow 扩展为六平台。
+
 ## 已完成：0.0.10.a（可靠性与安装）
 
 - Schema 一致性测试（零依赖最小 JSON Schema 校验）与覆盖率 ≥75% 门禁纳入 verify/CI。
@@ -70,7 +77,7 @@
 
 ## 工程与生态（不含功能扩展）
 
-- Windows 平台支持（含路径分隔符、文件锁、原子写差异）。
+- Windows 已支持（见 0.0.11.a）；后续可补充 junction/长路径等深度测试。
 - 安装渠道：Homebrew、shell completion（`go install` 已支持）。
 - 安全：密钥熵检测、配置文件严格 UTF-8/大小上限。
 - 测试：真实仓库验收、覆盖率门槛、黄金用例并行化、跨平台 CI 矩阵。

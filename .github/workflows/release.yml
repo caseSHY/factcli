@@ -31,13 +31,19 @@ jobs:
           set -eu
           version="${GITHUB_REF_NAME#v}"
           mkdir -p dist
-          for os in darwin linux; do
+          for os in darwin linux windows; do
             for arch in arm64 amd64; do
               echo "build $os/$arch"
+              ext=""
+              if [ "$os" = "windows" ]; then ext=".exe"; fi
               CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
                 -ldflags "-s -w -X main.version=$version" \
-                -o "dist/facts-$os-$arch" ./cmd/facts
+                -o "dist/facts-$os-$arch$ext" ./cmd/facts
             done
+          done
+          # Windows 额外提供 zip 发行包（含 exe + LICENSE）。
+          for arch in amd64 arm64; do
+            zip -q -j "dist/facts-windows-$arch.zip" "dist/facts-windows-$arch.exe" LICENSE
           done
           (cd dist && shasum -a 256 facts-* > SHA256SUMS)
       - name: publish

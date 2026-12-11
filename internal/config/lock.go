@@ -3,11 +3,8 @@
 package config
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"os"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -26,9 +23,7 @@ type Lock struct {
 func Acquire(cfgPath string, timeout time.Duration) (*Lock, error) {
 	// 锁文件名取事实文件绝对路径哈希的前 8 字节：既能区分不同仓库，
 	// 又不会把仓库路径直接暴露在系统临时目录的文件名中。
-	sum := sha256.Sum256([]byte(cfgPath))
-	lockPath := filepath.Join(os.TempDir(), "factcli-"+hex.EncodeToString(sum[:8])+".lock")
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(lockPath(cfgPath), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, errs.New(errs.EIO, "无法创建配置锁文件: %v", err)
 	}

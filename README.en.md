@@ -21,12 +21,12 @@ comments, indentation, key order, quote style, BOM and CRLF.
 
 ## Install
 
-`go install github.com/caseSHY/factcli/cmd/facts@latest` (Go 1.22+), or download `facts-<os>-<arch>` from [Releases](https://github.com/caseSHY/factcli/releases)
+`go install github.com/caseSHY/factcli/cmd/facts@latest` (Go 1.22+), or download `facts-<os>-<arch>` / Windows `.exe`+zip from [Releases](https://github.com/caseSHY/factcli/releases)
 (`SHA256SUMS` included), or build from source:
 
 ```sh
 make build    # dist/facts
-make cross    # darwin/linux x arm64/amd64, CGO-free static binaries
+make cross    # darwin/linux/windows x arm64/amd64, CGO-free binaries
 ```
 
 ## Quick start

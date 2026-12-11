@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -370,7 +371,11 @@ func TestHelpAndVersion(t *testing.T) {
 }
 
 // TestSyncAtomicRollback 验证 sync 多文件失败时不会留下部分写入。
+// Windows 不使用 Unix 目录权限制造写失败；write 包已有失败注入覆盖。
 func TestSyncAtomicRollback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 不使用 Unix 目录权限制造 rename 失败；已有失败注入测试")
+	}
 	work := t.TempDir()
 	writeFile := func(rel, data string) {
 		t.Helper()

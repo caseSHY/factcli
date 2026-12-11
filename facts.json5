@@ -1,0 +1,34 @@
+// 本仓库自身的文档事实（dogfooding）。
+//
+// project.version 是项目版本号的唯一权威事实：
+//   - facts sync 会把它写入 internal/version/version.go 与文档中的受管位置；
+//   - Makefile/测试/CI/release 再从 internal/version/version.go 或 tag 派生。
+// 修改版本：编辑本文件 -> make facts-sync -> make vet test cross verify。
+{
+  version: 1,
+  facts: {
+    'project.version': '0.0.4.a',
+    'project.repo': 'https://github.com/caseSHY/factcli',
+  },
+  targets: [
+    // 构建时版本源：sync 直接改写常量字面量。
+    { fact: 'project.version', file: 'internal/version/version.go', format: 'pattern', pattern: 'const Version = "*"' },
+
+    // README 中的四类版本出现位置。
+    { fact: 'project.version', file: 'README.md', format: 'pattern', pattern: '版本：`*`（版本策略见下）' },
+    { fact: 'project.version', file: 'README.md', format: 'pattern', pattern: '-X main.version=*"' },
+    { fact: 'project.version', file: 'README.md', format: 'pattern', pattern: '"tool":"facts","version":"*","command":"check"' },
+    { fact: 'project.version', file: 'README.md', format: 'pattern', pattern: '版本号形如 `0.0.x.a`（当前 `*`）。' },
+
+    // 用户手册中的版本出现位置（含 3 个 JSON 示例）。
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '适用版本：`*`' },
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '-X main.version=*"' },
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '"tool":"facts","version":"*",\n "commands"' },
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '`check` / `sync`：\n\n```json\n{"schema":1,"tool":"facts","version":"*","command":"check"' },
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '### 8.2 维护命令信封\n\n```json\n{"schema":1,"tool":"facts","version":"*","command":"attach"' },
+    { fact: 'project.version', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '版本号形如 `0.0.x.a`（当前 `*`）。' },
+
+    // 用户手册头部的仓库地址。
+    { fact: 'project.repo', file: 'docs/USER_GUIDE.md', format: 'pattern', pattern: '仓库：<*>' },
+  ],
+}

@@ -834,19 +834,18 @@ make race fuzz        # 竞态检测 + 模糊测试
 ## 15. 版本策略
 
 版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**：
-
-```
-0.0.1.a → 0.0.2.a → 0.0.3.a → 0.0.4.a → 0.0.5.a ...
-```
+每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
 发布 tag 与二进制注入版本相同。
 
-**版本号唯一来源**是 `internal/version/version.go` 的 `const Version`；`Makefile`、
-测试、CI 与 release 工作流都从该文件或 tag 派生。升级 `x` 时：
+**版本号权威事实**是本仓库根目录 `facts.json5` 的 `project.version`；
+`facts sync` 会把它写入 `internal/version/version.go` 与文档中的受管位置，
+`Makefile`、测试、CI 与 release 工作流再从 `internal/version/version.go` 或 tag 派生。
+升级 `x` 时：
 
-1. 修改 `internal/version/version.go` 的 `Version`；
-2. 更新 `README.md`、`docs/USER_GUIDE.md` 中的版本文本；
+1. 修改根目录 `facts.json5` 的 `project.version`；
+2. 运行 `make facts-sync`（构建并执行 `facts sync`）；
 3. `make vet test cross verify`；
 4. 提交后打 `v<version>` tag 并推送；release 工作流会校验 tag 与版本源一致。
 

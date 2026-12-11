@@ -2,6 +2,13 @@
 
 本文件按时间倒序记录对外可见变化。版本号格式 `0.0.x.a`，发布后只允许修改 `x` 位。
 
+## [Unreleased]
+
+### Chore
+- 仓库自身开始使用 factcli 管理文档事实：根目录 `facts.json5` 的 `project.version`
+  是版本权威源，`facts sync` 写入 `internal/version/version.go` 与 README/用户手册中的受管位置；
+  `make facts-check`/`make verify` 在本地与 CI 校验一致性。无功能/行为变化。
+
 ## [0.0.4.a] - 2026-12-11
 
 ### Refactored（无行为变化，功能冻结）

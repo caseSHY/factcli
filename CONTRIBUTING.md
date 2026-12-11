@@ -18,6 +18,8 @@ make race       # 竞态检测
 make fuzz       # JSON5/定位器模糊测试（各 10s）
 make cover      # 覆盖率
 make bench      # 复杂度/性能基线（check 与定位器）
+make facts-check # 校验本仓库文档事实一致性
+make facts-sync  # 按 facts.json5 同步文档/版本源
 make arch       # 内部包依赖方向核查
 make build      # dist/facts
 make cross      # 四平台交叉编译
@@ -38,12 +40,13 @@ make verify     # 校验版本注入
 
 ## 版本号
 
-唯一版本源是 `internal/version/version.go` 的 `const Version`。
-`Makefile`、测试、CI、release 都从它或 tag 派生。升版时：
+版本号权威事实是仓库根目录 `facts.json5` 的 `project.version`；`facts sync` 将其
+写入 `internal/version/version.go` 与文档受管位置。`Makefile`、测试、CI、release
+再从 `internal/version/version.go` 或 tag 派生。升版时：
 
-1. 修改 `internal/version/version.go`；
-2. 更新 README / 用户手册中的版本文本；
-3. `make vet test cross verify`；
+1. 修改 `facts.json5` 的 `project.version`；
+2. 运行 `make facts-sync`（会构建本地 facts 并执行 `facts sync`）；
+3. `make vet test cross verify`（`verify` 包含 `facts check`，会校验文档一致性）；
 4. 提交后打 tag 并推送。
 
 ## 代码约定

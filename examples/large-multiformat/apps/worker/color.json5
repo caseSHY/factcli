@@ -1,0 +1,8 @@
+// worker 主题
+{
+  theme: {
+    primary: '#3581C7',
+    legacy: '#000000',
+  },
+  fonts: ['Inter', 'Arial'],
+}

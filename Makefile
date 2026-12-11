@@ -6,7 +6,7 @@ GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
 
-.PHONY: all build vet test race fuzz cover bench arch facts-check facts-sync cross verify version clean
+.PHONY: all build vet test race fuzz cover bench arch facts-check facts-sync example-large-check cross verify version clean
 
 all: vet test build
 
@@ -61,6 +61,10 @@ facts-check: build
 # sync 在有 drift 时按约定退出 1（表示已写入修复），只有 0/1 视为成功。
 facts-sync: build
 	@./dist/facts sync; code=$$?; [ $$code -le 1 ]
+
+# 校验大规模多格式示例（100 文件 / 100 事实）。
+example-large-check: build
+	cd examples/large-multiformat && ../../dist/facts check
 
 # 校验 describe 版本与注入版本一致，并检查仓库文档事实。
 verify: build

@@ -1,0 +1,11 @@
+// docs 应用配置（JSON5 示例）
+{
+  name: 'docs-app',
+  // 受管字段
+  app: {
+    version: '1.5.5', // 当前版本
+    legacyVersion: '9.9.9',
+  },
+  private: true,
+  notes: ['unrelated', /* 噪声 */ 'content'],
+}

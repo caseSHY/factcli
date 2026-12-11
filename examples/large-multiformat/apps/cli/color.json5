@@ -1,0 +1,8 @@
+// cli 主题
+{
+  theme: {
+    primary: '#3C8CD4',
+    legacy: '#000000',
+  },
+  fonts: ['Inter', 'Arial'],
+}

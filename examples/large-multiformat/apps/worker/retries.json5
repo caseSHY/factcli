@@ -1,0 +1,8 @@
+// worker 构建配置
+{
+  build: {
+    retries: 4,
+    timeout: 30,
+  },
+  legacyRetries: 99,
+}

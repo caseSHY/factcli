@@ -1,0 +1,8 @@
+// docs 主题
+{
+  theme: {
+    primary: '#4397E1',
+    legacy: '#000000',
+  },
+  fonts: ['Inter', 'Arial'],
+}

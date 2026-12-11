@@ -1,0 +1,11 @@
+// worker 应用配置（JSON5 示例）
+{
+  name: 'worker-app',
+  // 受管字段
+  app: {
+    version: '1.3.3', // 当前版本
+    legacyVersion: '9.9.9',
+  },
+  private: true,
+  notes: ['unrelated', /* 噪声 */ 'content'],
+}

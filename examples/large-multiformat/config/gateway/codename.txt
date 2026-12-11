@@ -1,0 +1,4 @@
+# gateway 元数据
+codename = "Comet-14"
+codename-old = "Old-0.0.1"
+owner = "team-a"

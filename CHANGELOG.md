@@ -92,6 +92,14 @@
 
 ## [Unreleased]
 
+### Examples / Tests
+- 新增 `examples/large-multiformat`：仿开源 monorepo 的 100 个独立受管文件、100 个事实，
+  覆盖 JSON(15)/JSON5(15)/inline(40)/pattern(30)，每个文件插入无关内容与伪标记干扰项
+  （含约 20 KB padding、未登记 fact 的伪标记）。
+- 新增 `internal/cli/example_large_test.go`：断言 100 个 Slot 全一致、文件数=100，
+  并对目录做哈希快照验证无 drift 时 `sync` 零字节写入（无关内容不被改写）。
+- Makefile 新增 `make example-large-check`；新增 `examples/README.md` 索引。
+
 ### Chore
 - 仓库自身开始使用 factcli 管理文档事实：根目录 `facts.json5` 的 `project.version`
   是版本权威源，`facts sync` 写入 `internal/version/version.go` 与 README/用户手册中的受管位置；

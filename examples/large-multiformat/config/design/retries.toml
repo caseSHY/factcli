@@ -1,0 +1,4 @@
+; design worker 配置
+retries = 5
+retries-old = 99
+timeout = 30

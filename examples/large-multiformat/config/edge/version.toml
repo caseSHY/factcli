@@ -1,0 +1,4 @@
+# edge 构建配置
+app_version: 1.3.4
+legacy-version: 0.0.1
+description: "unrelated noise"

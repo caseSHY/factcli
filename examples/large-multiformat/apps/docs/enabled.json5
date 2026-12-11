@@ -1,0 +1,8 @@
+// docs 特性开关
+{
+  feature: {
+    enabled: false, // 受管
+    beta: false,
+  },
+  legacyEnabled: false,
+}

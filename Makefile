@@ -6,7 +6,7 @@ GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
 
-.PHONY: all build vet test race fuzz cover cross verify version clean
+.PHONY: all build vet test race fuzz cover bench arch cross verify version clean
 
 all: vet test build
 
@@ -29,6 +29,14 @@ race:
 fuzz:
 	$(GO) test -run '^$$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5
 	$(GO) test -run '^$$' -fuzz=FuzzLocateMarker -fuzztime=10s ./internal/locate
+
+# 复杂度基线（不做硬性阈值，避免 CI 抖动）。
+bench:
+	$(GO) test -run '^$$' -bench . -benchmem ./internal/check ./internal/locate
+
+# 依赖方向核查。
+arch:
+	$(GO) test ./internal/archtest
 
 # 覆盖率报告。
 cover:

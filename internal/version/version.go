@@ -7,4 +7,4 @@
 package version
 
 // Version 是当前发布版本，也是唯一需要手工修改的版本位置。
-const Version = "0.0.3.a"
+const Version = "0.0.4.a"

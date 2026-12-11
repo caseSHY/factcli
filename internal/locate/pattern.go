@@ -9,7 +9,7 @@ import (
 )
 
 // MaxPatternFileBytes 是 pattern 定位器接受的最大文件大小（1 MiB）。
-// pattern 采用 O(文件大小 × 模板数) 的朴素扫描，限制大小可避免病态耗时。
+// 定位本身是线性扫描；限制文件与模板长度是为了给“歧义计数”与极端输入设上界。
 const MaxPatternFileBytes = 1 << 20
 
 // MaxPatternChars 是 pattern 模板的最大长度。
@@ -22,6 +22,10 @@ type patternLocator struct{}
 //
 // 模板必须恰好含一个 '*'；suffix 为空时匹配到行尾。命中 0 处按 missing、
 // 多处按 ambiguous 处理，保证 pattern 定位不会静默改写错误位置。
+//
+// 复杂度：时间 O(n)（n 为文件字节数）。前缀搜索单调前进；suffix 搜索区间
+// 在成功命中后不重叠；一旦某次 suffix 缺失即结束。空间 O(命中数)，
+// 用于在报告中给出精确的歧义计数。
 func (patternLocator) Locate(content []byte, t model.Target) ([]model.Span, error) {
 	tmpl := t.Pattern
 	if len(tmpl) > MaxPatternChars || strings.Count(tmpl, "*") != 1 {
@@ -50,8 +54,10 @@ func (patternLocator) Locate(content []byte, t model.Target) ([]model.Span, erro
 		} else {
 			si := bytes.Index(content[matchStart:], []byte(suffix))
 			if si < 0 {
-				search += pi + 1
-				continue
+				// 当前前缀之后已经没有 suffix；后续前缀起点只会更靠后，
+				// 同样不可能命中，因此直接结束扫描。
+				// 这消除了“大量前缀 + 无 suffix”时重复扫描文件尾部的最坏 O(n²) 情况。
+				break
 			}
 			matchEnd = matchStart + si
 		}

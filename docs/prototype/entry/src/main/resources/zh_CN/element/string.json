@@ -1,0 +1,6 @@
+{
+  "string": [
+    { "name": "api_base", "value": "https://api.globex.com" },
+    { "name": "login_title", "value": "登录" }
+  ]
+}

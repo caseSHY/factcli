@@ -1,0 +1,6 @@
+{
+  "string": [
+    { "name": "app_name", "value": "Globex" },
+    { "name": "api_base", "value": "https://api.globex.com" }
+  ]
+}

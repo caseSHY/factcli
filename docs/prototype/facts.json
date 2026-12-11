@@ -1,0 +1,10 @@
+{
+  "facts": { "appVersion": "2.4.0", "apiBase": "https://api.globex.com" },
+  "targets": [
+    { "file": "package.json", "path": "version", "value": "$appVersion" },
+    { "file": "AppScope/app.json5", "path": "app.versionName", "value": "$appVersion" },
+    { "file": "entry/src/main/resources/base/element/string.json", "path": "string[api_base].value", "value": "$apiBase" },
+    { "file": "entry/src/main/resources/zh_CN/element/string.json", "path": "string[api_base].value", "value": "$apiBase" },
+    { "file": "README.md", "regex": "v\\d+\\.\\d+\\.\\d+", "value": "v$appVersion" }
+  ]
+}

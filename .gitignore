@@ -1,0 +1,13 @@
+# Local toolchain and caches (never committed)
+.tools/
+dist/
+
+# Build / test artifacts
+*.test
+*.out
+coverage.*
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/

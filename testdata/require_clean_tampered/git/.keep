@@ -1,0 +1,1 @@
+This empty-by-design directory is a harness marker: golden cases containing git/ are initialized as a git repository (input committed as HEAD) before running the command.

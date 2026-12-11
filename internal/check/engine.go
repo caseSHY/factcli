@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -114,8 +115,11 @@ func RunTargets(root string, cfg *config.Config, targets []model.Target, opts Op
 	if err != nil {
 		realRoot = root
 	}
-	e := &engine{root: root, realRoot: realRoot, cfg: cfg, requireClean: opts.RequireClean, files: map[string]*fileInfo{}, hashes: map[string][32]byte{}}
-	res := &Result{Hashes: e.hashes}
+	e := &engine{
+		root: root, realRoot: realRoot, cfg: cfg, requireClean: opts.RequireClean,
+		files: map[string]*fileInfo{}, hashes: map[string][32]byte{}, dirs: map[string]string{},
+	}
+	res := &Result{Hashes: e.hashes, Slots: make([]model.Slot, 0, len(targets))}
 	for _, t := range targets {
 		slot, err := e.evaluate(t)
 		if err != nil {
@@ -145,7 +149,6 @@ func sortSlots(slots []model.Slot) {
 
 type fileInfo struct {
 	content []byte
-	hash    [32]byte
 	code    string
 	hint    string
 }
@@ -157,6 +160,7 @@ type engine struct {
 	requireClean bool
 	files        map[string]*fileInfo
 	hashes       map[string][32]byte
+	dirs         map[string]string // config-relative dir -> resolved real dir
 }
 
 func (e *engine) file(rel string) (*fileInfo, error) {
@@ -168,41 +172,129 @@ func (e *engine) file(rel string) (*fileInfo, error) {
 		return nil, err
 	}
 	e.files[rel] = fi
-	e.hashes[rel] = fi.hash
 	return fi, nil
 }
 
 func (e *engine) read(rel string) (*fileInfo, error) {
-	abs := filepath.Join(e.root, filepath.FromSlash(rel))
-	st, err := os.Stat(abs)
+	abs, code, hint := e.resolve(rel)
+	if code != "" {
+		return &fileInfo{code: code, hint: hint}, nil
+	}
+	f, err := os.Open(abs)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return &fileInfo{code: errs.BlockMissing, hint: "目标文件不存在"}, nil
 		}
 		return nil, errs.New(errs.EIO, "读取 %s 失败: %v", rel, err)
 	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, errs.New(errs.EIO, "读取 %s 失败: %v", rel, err)
+	}
 	if !st.Mode().IsRegular() {
 		return &fileInfo{code: errs.BlockProtected, hint: "目标不是普通文件"}, nil
 	}
 	if st.Size() > MaxFileBytes {
-		return &fileInfo{code: errs.BlockTooLarge, hint: fmt.Sprintf("文件超过 %d 字节上限", MaxFileBytes)}, nil
+		return &fileInfo{code: errs.BlockTooLarge, hint: tooLargeHint()}, nil
 	}
-	content, err := os.ReadFile(abs)
+	content, err := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
 	if err != nil {
 		return nil, errs.New(errs.EIO, "读取 %s 失败: %v", rel, err)
 	}
 	if len(content) > MaxFileBytes {
-		return &fileInfo{code: errs.BlockTooLarge, hint: fmt.Sprintf("文件超过 %d 字节上限", MaxFileBytes)}, nil
+		return &fileInfo{code: errs.BlockTooLarge, hint: tooLargeHint()}, nil
 	}
 	if code, hint := protection(rel, content); code != "" {
 		return &fileInfo{code: code, hint: hint}, nil
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		if rooted, err := filepath.Rel(e.realRoot, real); err != nil || rooted == ".." || strings.HasPrefix(rooted, ".."+string(os.PathSeparator)) || filepath.IsAbs(rooted) {
-			return &fileInfo{code: errs.BlockProtected, hint: "符号链接逃逸出仓库根"}, nil
+	return &fileInfo{content: content}, nil
+}
+
+func tooLargeHint() string {
+	return fmt.Sprintf("文件超过 %d 字节上限", MaxFileBytes)
+}
+
+// resolve maps a config-relative path to a real path inside the repository.
+// Symlinked directories are resolved once and cached; a symlinked file itself
+// is resolved per file.
+func (e *engine) resolve(rel string) (abs, code, hint string) {
+	dir := path.Dir(rel)
+	realDir := e.realRoot
+	if dir != "." {
+		var c, h string
+		if realDir, c, h = e.resolveDir(dir); c != "" {
+			return "", c, h
 		}
 	}
-	return &fileInfo{content: content, hash: sha256.Sum256(content)}, nil
+	abs = filepath.Join(realDir, path.Base(rel))
+	fi, err := os.Lstat(abs)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", errs.BlockMissing, "目标文件不存在"
+		}
+		return "", errs.BlockProtected, "无法读取目标路径"
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		real, err := filepath.EvalSymlinks(abs)
+		if err != nil {
+			return "", errs.BlockProtected, "无法解析符号链接"
+		}
+		if !within(e.realRoot, real) {
+			return "", errs.BlockProtected, "符号链接逃逸出仓库根"
+		}
+		abs = real
+	}
+	return abs, "", ""
+}
+
+func (e *engine) resolveDir(relDir string) (string, string, string) {
+	if cached, ok := e.dirs[relDir]; ok {
+		return cached, "", ""
+	}
+	cur := e.realRoot
+	prefix := ""
+	for _, comp := range strings.Split(relDir, "/") {
+		if prefix == "" {
+			prefix = comp
+		} else {
+			prefix = prefix + "/" + comp
+		}
+		if cached, ok := e.dirs[prefix]; ok {
+			cur = cached
+			continue
+		}
+		cur = filepath.Join(cur, comp)
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return "", errs.BlockMissing, "目标文件不存在"
+			}
+			return "", errs.BlockProtected, "无法读取目标路径"
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			real, err := filepath.EvalSymlinks(cur)
+			if err != nil {
+				return "", errs.BlockProtected, "无法解析符号链接"
+			}
+			if !within(e.realRoot, real) {
+				return "", errs.BlockProtected, "符号链接逃逸出仓库根"
+			}
+			cur = real
+		} else if !fi.IsDir() {
+			return "", errs.BlockMissing, "目标文件不存在"
+		}
+		e.dirs[prefix] = cur
+	}
+	return cur, "", ""
+}
+
+func within(root, p string) bool {
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == ".." || filepath.IsAbs(rel) {
+		return false
+	}
+	return !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 
 func (e *engine) evaluate(t model.Target) (model.Slot, error) {
@@ -240,14 +332,20 @@ func (e *engine) evaluate(t model.Target) (model.Slot, error) {
 	from := fi.content[spans[0].Start:spans[0].End]
 	slot.Spans = spans
 	slot.From = string(from)
-	slot.To = string(encodeValue(value, from, t.EncodeKind()))
 	slot.State = model.StateOK
 	if !equal {
 		slot.State = model.StateDrift
+		slot.To = string(encodeValue(value, from, t.EncodeKind()))
 		if e.requireClean && e.isTampered(fi.content, spans, t) {
 			slot.State = model.StateBlocked
 			slot.Code = errs.BlockTampered
 			slot.Hint = "受管区间自 HEAD 后已被修改"
+		}
+	}
+	if slot.State == model.StateDrift {
+		// Hashes are only needed by the writer, and only for drift files.
+		if _, ok := e.hashes[t.File]; !ok {
+			e.hashes[t.File] = sha256.Sum256(fi.content)
 		}
 	}
 	return slot, nil
@@ -293,6 +391,9 @@ func matchValue(raw []byte, v model.Value, encode string, trim bool) bool {
 		if encode == model.EncodeJSON && len(s) > 0 && (s[0] == '"' || s[0] == '\'') {
 			return false
 		}
+		if bytesEqualString(s, v.Num) {
+			return true
+		}
 		a, ok := model.ParseNumber(string(s))
 		b, ok2 := model.ParseNumber(v.Num)
 		return ok && ok2 && a.Cmp(b) == 0
@@ -303,6 +404,19 @@ func matchValue(raw []byte, v model.Value, encode string, trim bool) bool {
 		}
 		return string(raw) == lit
 	}
+}
+
+// bytesEqualString compares bytes and a string without allocating.
+func bytesEqualString(b []byte, s string) bool {
+	if len(b) != len(s) {
+		return false
+	}
+	for i := range b {
+		if b[i] != s[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // encodeValue renders a fact value for a span, honoring encode and quote style.

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"facts/internal/errs"
+	"facts/internal/json5"
 	"facts/internal/model"
 )
 
@@ -129,10 +130,10 @@ func lineMarkers(c []byte, prefix, name string) ([]model.Span, error) {
 }
 
 func trimSpan(c []byte, start, end int) model.Span {
-	for start < end && isSpace(c[start]) {
+	for start < end && json5.IsSpace(c[start]) {
 		start++
 	}
-	for end > start && isSpace(c[end-1]) {
+	for end > start && json5.IsSpace(c[end-1]) {
 		end--
 	}
 	return model.Span{Start: start, End: end}

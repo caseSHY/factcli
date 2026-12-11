@@ -23,53 +23,76 @@ import (
 // Run executes the CLI with args (without the program name) and returns the
 // process exit code.
 func Run(args []string, version string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
+	cfgPath, rest, err := extractConfig(args)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if len(rest) == 0 {
 		return fail(stderr, errs.New(errs.EArgs, "缺少命令；使用 facts describe 查看能力"))
 	}
-	switch args[0] {
+	switch rest[0] {
 	case "check":
-		return runCheck(args[1:], version, stdout, stderr)
+		return runCheck(rest[1:], cfgPath, version, stdout, stderr)
 	case "sync":
-		return runSync(args[1:], version, stdout, stderr)
+		return runSync(rest[1:], cfgPath, version, stdout, stderr)
 	case "describe":
-		return runDescribe(args[1:], version, stdout, stderr)
+		return runDescribe(rest[1:], version, stdout, stderr)
 	case "get":
-		return runGet(args[1:], version, stdout, stderr)
+		return runGet(rest[1:], cfgPath, version, stdout, stderr)
 	case "list":
-		return runList(args[1:], version, stdout, stderr)
+		return runList(rest[1:], cfgPath, version, stdout, stderr)
 	case "set":
-		return runSet(args[1:], version, stdout, stderr)
+		return runSet(rest[1:], cfgPath, version, stdout, stderr)
 	case "unset":
-		return runUnset(args[1:], version, stdout, stderr)
+		return runUnset(rest[1:], cfgPath, version, stdout, stderr)
 	case "attach":
-		return runAttach(args[1:], version, stdout, stderr)
+		return runAttach(rest[1:], cfgPath, version, stdout, stderr)
 	case "detach":
-		return runDetach(args[1:], version, stdout, stderr)
+		return runDetach(rest[1:], cfgPath, version, stdout, stderr)
 	default:
-		return fail(stderr, errs.New(errs.EArgs, "未知命令 %q", args[0]))
+		return fail(stderr, errs.New(errs.EArgs, "未知命令 %q", rest[0]))
 	}
+}
+
+// extractConfig removes --config/-c from args, wherever it appears.
+func extractConfig(args []string) (string, []string, error) {
+	var path string
+	rest := make([]string, 0, len(args))
+	set := func(value string) error {
+		if path != "" {
+			return errs.New(errs.EArgs, "--config 只能给一次")
+		}
+		if value == "" {
+			return errs.New(errs.EArgs, "--config 缺少文件路径")
+		}
+		path = value
+		return nil
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--config":
+			if i+1 >= len(args) {
+				return "", nil, errs.New(errs.EArgs, "--config 缺少文件路径")
+			}
+			i++
+			if err := set(args[i]); err != nil {
+				return "", nil, err
+			}
+		case strings.HasPrefix(a, "--config="):
+			if err := set(strings.TrimPrefix(a, "--config=")); err != nil {
+				return "", nil, err
+			}
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return path, rest, nil
 }
 
 func fail(w io.Writer, err error) int {
 	fmt.Fprintf(w, "error  %s  %s\n", errs.CodeOf(err), err)
 	return 2
-}
-
-func findRoot() (string, error) {
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", errs.New(errs.EIO, "无法获取当前目录: %v", err)
-	}
-	for {
-		if st, err := os.Stat(config.Path(dir)); err == nil && !st.IsDir() {
-			return dir, nil
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", errs.New(errs.EConfig, "未找到 facts.json，请在仓库内运行")
-		}
-		dir = parent
-	}
 }
 
 type multiFlag []string
@@ -123,19 +146,40 @@ func parseInterspersed(fs *flag.FlagSet, args []string, boolFlags map[string]boo
 	return positionals, nil
 }
 
-func loadRepo() (string, *config.Config, error) {
-	root, err := findRoot()
-	if err != nil {
-		return "", nil, err
+// loadRepo resolves the facts file (explicit --config or upward discovery) and
+// loads it. The repository root is the facts file's directory.
+func loadRepo(cfgPath string) (root, cfgFile string, cfg *config.Config, err error) {
+	if cfgPath == "" {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", "", nil, errs.New(errs.EIO, "无法获取当前目录: %v", err)
+		}
+		found, ok := config.Find(cwd)
+		if !ok {
+			return "", "", nil, errs.New(errs.EConfig,
+				"未找到 facts 配置文件（%s 或 %s）；请在仓库根创建，或用 --config 指定",
+				config.CandidateNames[0], config.CandidateNames[1])
+		}
+		cfgPath = found
+	} else {
+		abs, err := filepath.Abs(cfgPath)
+		if err != nil {
+			return "", "", nil, errs.New(errs.EArgs, "--config 路径非法: %v", err)
+		}
+		st, err := os.Stat(abs)
+		if err != nil || st.IsDir() {
+			return "", "", nil, errs.New(errs.EConfig, "配置文件 %s 不存在", cfgPath)
+		}
+		cfgPath = abs
 	}
-	cfg, err := config.Load(root)
+	cfg, err = config.LoadFile(cfgPath)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
-	return root, cfg, nil
+	return filepath.Dir(cfgPath), cfgPath, cfg, nil
 }
 
-func runCheck(args []string, version string, stdout, stderr io.Writer) int {
+func runCheck(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("check")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	hook := fs.Bool("hook", false, "hook decision output")
@@ -150,7 +194,7 @@ func runCheck(args []string, version string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	opts.Paths, opts.Facts = paths, facts
-	root, cfg, err := loadRepo()
+	root, _, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -169,7 +213,7 @@ func runCheck(args []string, version string, stdout, stderr io.Writer) int {
 	return res.ExitCode()
 }
 
-func runSync(args []string, version string, stdout, stderr io.Writer) int {
+func runSync(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("sync")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
@@ -185,7 +229,7 @@ func runSync(args []string, version string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	opts.Paths, opts.Facts = paths, facts
-	root, cfg, err := loadRepo()
+	root, _, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -259,10 +303,11 @@ func runDescribe(args []string, version string, stdout, stderr io.Writer) int {
 	if err := noPositional(fs, "describe"); err != nil {
 		return fail(stderr, err)
 	}
+	info := report.ConfigInfo{Flag: "--config", Default: config.DefaultName, Candidates: append([]string(nil), config.CandidateNames...)}
 	if *jsonOut {
-		report.DescribeJSON(stdout, version)
+		report.DescribeJSON(stdout, version, info)
 	} else {
-		report.DescribeText(stdout, version)
+		report.DescribeText(stdout, version, info)
 	}
 	return 0
 }

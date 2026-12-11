@@ -1,6 +1,8 @@
 package config_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -102,5 +104,78 @@ func TestValidateValue(t *testing.T) {
 	}
 	if !strings.Contains(string(config.MarshalCanonical(&config.Config{Version: 1, Facts: map[string]model.Value{}})), `"facts": {}`) {
 		t.Fatal("empty facts should render as {}")
+	}
+}
+
+func TestParseJSON5(t *testing.T) {
+	src := `// factcli facts file (JSON5)
+{
+  version: 1, // schema version
+  facts: {
+    'app.version': "2.4.0",
+    build.retries: 0x10,
+    feature.newHome: true,
+  },
+  targets: [
+    { fact: 'app.version', file: 'package.json', format: 'json', path: 'version', },
+    // marker target with default name
+    { fact: 'app.version', file: 'README.md', format: 'marker', },
+  ],
+}`
+	c, err := parse(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Facts) != 3 || len(c.Targets) != 2 {
+		t.Fatalf("parsed %+v", c)
+	}
+	if got := c.Facts["build.retries"].Num; got != "16" {
+		t.Fatalf("hex number normalized to %q, want 16", got)
+	}
+	if c.Targets[1].MarkerName() != "app.version" {
+		t.Fatalf("default marker name = %q", c.Targets[1].MarkerName())
+	}
+}
+
+func TestParseJSON5Rejects(t *testing.T) {
+	cases := map[string]string{
+		"comment only":     `// nothing here`,
+		"duplicate key":    `{version:1, facts:{a:"x", a:"y"}}`,
+		"Infinity":         `{version:1, facts:{a: Infinity}}`,
+		"bad string quote": `{version:1, facts:{a:'x}}`,
+		"trailing junk":    `{version:1, facts:{}} extra`,
+	}
+	for name, src := range cases {
+		if _, err := parse(t, src); err == nil {
+			t.Fatalf("%s: expected error", name)
+		}
+	}
+}
+
+func TestFindFactsFile(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "a", "b")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := config.Find(nested); ok {
+		t.Fatal("expected no facts file")
+	}
+	jsonPath := filepath.Join(root, "facts.json")
+	if err := os.WriteFile(jsonPath, []byte(`{"version":1,"facts":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := config.Find(nested); !ok || got != jsonPath {
+		t.Fatalf("Find = %q, %v; want %q", got, ok, jsonPath)
+	}
+	json5Path := filepath.Join(root, "facts.json5")
+	if err := os.WriteFile(json5Path, []byte(`{version:1, facts:{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := config.Find(nested); !ok || got != json5Path {
+		t.Fatalf("Find should prefer facts.json5, got %q", got)
+	}
+	if _, err := config.LoadFile(filepath.Join(root, "missing.json5")); err == nil {
+		t.Fatal("LoadFile missing should fail")
 	}
 }

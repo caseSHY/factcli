@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,39 +101,38 @@ func targetJSON(t model.Target) string {
 	return b.String()
 }
 
-// SaveFile validates cfg, then writes the canonical form to root/facts.json.
-// It reports whether the file actually changed.
-func SaveFile(root string, c *Config) (bool, error) {
+// SaveFile validates cfg, then writes the canonical form to path. It reports
+// whether the file actually changed.
+func SaveFile(path string, c *Config) (bool, error) {
 	if err := Validate(c); err != nil {
 		return false, errs.New(errs.EConfig, "%v", err)
 	}
 	next := MarshalCanonical(c)
-	p := Path(root)
-	old, err := os.ReadFile(p)
+	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
-		return false, errs.New(errs.EIO, "读取 facts.json 失败: %v", err)
+		return false, errs.New(errs.EIO, "读取 %s 失败: %v", path, err)
 	}
 	if bytes.Equal(old, next) {
 		return false, nil
 	}
-	if err := write.WriteFileAtomic(p, next, write.ModeOf(p)); err != nil {
-		return false, errs.New(errs.EIO, "写入 facts.json 失败: %v", err)
+	if err := write.WriteFileAtomic(path, next, write.ModeOf(path)); err != nil {
+		return false, errs.New(errs.EIO, "写入 %s 失败: %v", path, err)
 	}
 	return true, nil
 }
 
 // Diff renders the pending change between the current file and cfg, for --dry-run.
-func Diff(root string, c *Config) (string, error) {
-	old, err := os.ReadFile(Path(root))
+func Diff(path string, c *Config) (string, error) {
+	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
-		return "", errs.New(errs.EIO, "读取 facts.json 失败: %v", err)
+		return "", errs.New(errs.EIO, "读取 %s 失败: %v", path, err)
 	}
-	return LineDiff(string(old), string(MarshalCanonical(c))), nil
+	return LineDiff(filepath.Base(path), string(old), string(MarshalCanonical(c))), nil
 }
 
 // LineDiff is a deterministic, minimal-ish line diff: common prefix and suffix
 // lines are elided, changed lines are shown with -/+ prefixes.
-func LineDiff(old, next string) string {
+func LineDiff(name, old, next string) string {
 	if old == next {
 		return ""
 	}
@@ -153,7 +153,7 @@ func LineDiff(old, next string) string {
 		suf++
 	}
 	var out strings.Builder
-	out.WriteString("--- facts.json\n+++ facts.json\n")
+	out.WriteString("--- " + name + "\n+++ " + name + "\n")
 	for _, line := range a[pre : len(a)-suf] {
 		out.WriteString("- " + line + "\n")
 	}

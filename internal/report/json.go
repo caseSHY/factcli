@@ -72,6 +72,13 @@ type limitsJSON struct {
 	MaxPatternChars int `json:"maxPatternChars"`
 }
 
+// ConfigInfo describes where the authoritative facts file is looked up.
+type ConfigInfo struct {
+	Flag       string   `json:"flag"`
+	Default    string   `json:"default"`
+	Candidates []string `json:"candidates"`
+}
+
 type describeEnvelope struct {
 	Schema       int           `json:"schema"`
 	Tool         string        `json:"tool"`
@@ -81,6 +88,7 @@ type describeEnvelope struct {
 	BlockedCodes []string      `json:"blockedCodes"`
 	ErrorCodes   []string      `json:"errorCodes"`
 	Formats      []string      `json:"formats"`
+	Config       ConfigInfo    `json:"config"`
 	Limits       limitsJSON    `json:"limits"`
 }
 
@@ -156,7 +164,7 @@ func HookJSON(w io.Writer, slots []model.Slot) {
 }
 
 // DescribeJSON renders the capability description.
-func DescribeJSON(w io.Writer, version string) {
+func DescribeJSON(w io.Writer, version string, cfg ConfigInfo) {
 	writeJSON(w, describeEnvelope{
 		Schema: SchemaVersion, Tool: ToolName, Version: version,
 		Commands: []commandJSON{
@@ -168,6 +176,7 @@ func DescribeJSON(w io.Writer, version string) {
 		BlockedCodes: []string{errs.BlockMissing, errs.BlockAmbiguous, errs.BlockTampered, errs.BlockProtected, errs.BlockEncoding, errs.BlockTooLarge},
 		ErrorCodes:   []string{errs.EConfig, errs.EArgs, errs.ENotFound, errs.EDuplicate, errs.EInUse, errs.EFormat, errs.EEnv, errs.EIO},
 		Formats:      []string{"json", "json5", "marker", "pattern"},
+		Config:       cfg,
 		Limits:       limitsJSON{MaxFileBytes: 2 << 20, MaxPatternChars: MaxPatternChars},
 	})
 }

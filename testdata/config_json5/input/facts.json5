@@ -1,0 +1,12 @@
+// factcli 标准事实文件（JSON5）：允许注释、无引号 key、单引号与尾逗号
+{
+  version: 1,
+  facts: {
+    'app.version': '2.4.0', // 应用版本
+    build.retries: 0x10,
+  },
+  targets: [
+    { fact: 'app.version', file: 'package.json', format: 'json', path: 'version', },
+    { fact: 'build.retries', file: 'config.json', format: 'json', path: 'retries' },
+  ],
+}

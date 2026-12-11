@@ -43,7 +43,7 @@ func benchRepo(b *testing.B, files, factsPerFile int) (string, *config.Config) {
 	if err := os.WriteFile(filepath.Join(root, "facts.json"), config.MarshalCanonical(cfg), 0o644); err != nil {
 		b.Fatal(err)
 	}
-	loaded, err := config.Load(root)
+	loaded, err := config.LoadFile(filepath.Join(root, "facts.json"))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func BenchmarkConfigLoad(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := config.Load(root); err != nil {
+		if _, err := config.LoadFile(filepath.Join(root, "facts.json")); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"facts/internal/config"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 func parse(t *testing.T, src string) (*config.Config, error) {
@@ -239,5 +239,30 @@ func TestInlineTargetValidation(t *testing.T) {
 		if _, err := parse(t, src); err == nil {
 			t.Fatalf("非法 inline 配置未拒绝: %s", src)
 		}
+	}
+}
+
+// TestSaveRejectsExternalEdit 验证读取后被外部修改的事实文件不会被覆盖。
+func TestSaveRejectsExternalEdit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "facts.json5")
+	if err := os.WriteFile(path, []byte(`{"version":1,"facts":{"a":"1"},"targets":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := c.Clone()
+	next.Facts["a"] = model.String("2")
+	// 模拟外部编辑（内容变化但仍是合法配置）。
+	if err := os.WriteFile(path, []byte(`{"version":1,"facts":{"a":"9"},"targets":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.SaveFile(path, next); err == nil || !strings.Contains(err.Error(), "外部修改") {
+		t.Fatalf("期望外部编辑保护，实际 %v", err)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), `"a":"9"`) {
+		t.Fatalf("外部编辑被覆盖: %s", got)
 	}
 }

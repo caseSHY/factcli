@@ -2,8 +2,8 @@
 package check
 
 import (
-	"facts/internal/errs"
 	"fmt"
+	"github.com/caseSHY/factcli/internal/errs"
 	"io"
 	"os"
 	"path"

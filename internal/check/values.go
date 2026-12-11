@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"facts/internal/locate"
-	"facts/internal/model"
-	"facts/internal/vcs"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
+	"github.com/caseSHY/factcli/internal/vcs"
 )
 
 // isTampered 判断受管区间自 HEAD 之后是否被手工修改。

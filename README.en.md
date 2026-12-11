@@ -21,7 +21,7 @@ comments, indentation, key order, quote style, BOM and CRLF.
 
 ## Install
 
-Download `facts-<os>-<arch>` from [Releases](https://github.com/caseSHY/factcli/releases)
+`go install github.com/caseSHY/factcli/cmd/facts@latest` (Go 1.22+), or download `facts-<os>-<arch>` from [Releases](https://github.com/caseSHY/factcli/releases)
 (`SHA256SUMS` included), or build from source:
 
 ```sh

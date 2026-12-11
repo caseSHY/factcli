@@ -30,6 +30,20 @@
 - README/用户手册/`examples/basic` 的示例与配置迁移到 inline；marker 保留为显式兼容定位器。
 - 迁移是“默认选择 + 文档/示例”的变化，不删除 marker 能力；旧配置无需修改，测试同时覆盖两条路径。
 
+### 0.0.10.a：可靠性优先迭代
+
+按用户指定的顺序实施：
+
+1. **Schema/覆盖率 CI**：新增零依赖最小 JSON Schema 校验测试（真实示例 + 非法样例），
+   补 schema 约束（pattern 单星/长度、inline encode 限制）；`make cover-check` 以 75% 为门槛并纳入 `make verify`。
+2. **崩溃与失败注入**：write 层增加文件系统操作钩子与失败注入测试（create/write/fsync/rename/rollback），
+   回滚失败汇总残余文件；文档明确“进程崩溃/断电不承诺自动恢复”。
+3. **macOS smoke**：CI 新增 macos-latest 运行 `go test ./...` + `make verify`；修复原 fuzz 目标名，
+   新增配置解析 fuzz。
+4. **配置竞态与帮助**：事实文件写回前校验读取时哈希，拒绝覆盖外部编辑；每个命令 `--help` 输出完整参数。
+5. **生态安装**：模块路径改为 `github.com/caseSHY/factcli`，支持 `go install`；
+   Homebrew/shell completion 仍为后续项。
+
 ### 0.0.9.a：移除旧 marker 格式（用户要求，破坏性升级）
 
 - 依项目兼容性策略（未声明兼容即按破坏性升级），删除 `marker` 定位器、`targets[].marker`、

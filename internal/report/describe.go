@@ -2,7 +2,7 @@
 package report
 
 import (
-	"facts/internal/errs"
+	"github.com/caseSHY/factcli/internal/errs"
 	"io"
 )
 

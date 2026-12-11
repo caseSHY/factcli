@@ -2,11 +2,11 @@
 package cli
 
 import (
-	"facts/internal/config"
-	"facts/internal/errs"
-	"facts/internal/model"
-	"facts/internal/report"
 	"fmt"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
+	"github.com/caseSHY/factcli/internal/report"
 	"io"
 	"strings"
 )

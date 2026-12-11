@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"facts/internal/errs"
+	"github.com/caseSHY/factcli/internal/errs"
 )
 
 // commentStyle 描述某类文件接受的注释语法，用于 inline append 生成合法行。

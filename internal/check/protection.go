@@ -3,7 +3,7 @@ package check
 
 import (
 	"bytes"
-	"facts/internal/errs"
+	"github.com/caseSHY/factcli/internal/errs"
 	"path"
 	"strings"
 	"unicode/utf8"

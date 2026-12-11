@@ -17,9 +17,8 @@
    实现以用户选择为准；`go vet ./...`、`go test ./...` 在仓库根运行。
 
 3. **模块路径**
-   TASK §1 写 `module facts`，予以保留。只发布二进制 CLI、不提供 library API，
-   `module facts` 满足本地构建与交叉编译；若未来需要 `go install <repo>/cmd/facts@ver`，
-   需要改成 `github.com/caseSHY/factcli` 并同步内部 import。
+   已改为 `github.com/caseSHY/factcli`，支持 `go install`（0.0.10.a）；TASK §1 的
+   `module facts` 为历史基线。
 
 4. **`--dry-run` 适用范围**
    TASK §6 的语法行只在 `sync` 下列出 `--dry-run`，§6.4 却要求所有维护命令共用 writer 并支持
@@ -117,7 +116,7 @@
   单元/模糊测试函数 + 手工端到端已验证。
 - 值形如密钥的拒绝只覆盖 TASK 列出的模式，不做熵检测。
 - 性能基准为合成用例；同文件多 Target 仍会重复扫描文件（每条 Target 定位一次，属定位器语义）。
-- 模块路径仍为 `module facts`，不支持 `go install github.com/caseSHY/factcli/...@version`。
+- 模块路径已改为 `github.com/caseSHY/factcli`，支持 `go install`（0.0.10.a）。
 
 ---
 
@@ -236,3 +235,21 @@
 - marker 测试夹具迁移为 inline；删除冗余 `sync_marker_multi`；
   fuzz/bench 改为 inline；schema/describe 的 formats 同步。
 - 当前定位器：json/json5/pattern/inline。
+
+---
+
+## J. 0.0.10.a 可靠性迭代记录
+
+按建议顺序完成：
+
+1. Schema/覆盖率 CI：`internal/config/schema_test.go` 实现零依赖 JSON Schema 子集校验，
+   校验根/示例事实文件并覆盖非法样例；schema 补 pattern 单星/长度、inline encode 约束；
+   `make cover-check`（internal 总覆盖率 ≥75%）纳入 `make verify`。
+2. 崩溃与失败注入：`internal/write` 引入文件系统操作钩子；新增 create/write/fsync/rename/
+   rollback 失败测试；CommitAll 回滚失败时汇总所有残余文件且继续尽力恢复；文档明确崩溃边界。
+3. macOS smoke：CI 增加 macos-latest 的 go test + make verify；修复 fuzz 步骤中
+   `FuzzLocateMarker` 旧名称（已改为 `FuzzLocateInline`）并新增 `FuzzParseConfig`。
+4. 配置竞态与帮助：配置 SaveFile 校验 LoadFile 时哈希，外部编辑后拒绝覆盖；
+   每命令 `--help` 输出详细参数。
+5. 生态安装：模块路径改为 `github.com/caseSHY/factcli`，README/USER_GUIDE 增加 go install；
+   Homebrew/shell completion 保留在路线图。

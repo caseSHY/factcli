@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"facts/internal/config"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // TestRunReleasesFileCache 核查“逐文件处理并释放”的空间复杂度保证：

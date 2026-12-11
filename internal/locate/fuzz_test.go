@@ -3,8 +3,8 @@ package locate_test
 import (
 	"testing"
 
-	"facts/internal/locate"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // FuzzLocateInline 验证定位器面对任意输入不会 panic。

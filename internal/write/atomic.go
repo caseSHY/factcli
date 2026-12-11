@@ -8,6 +8,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+)
+
+// 文件系统操作通过包级变量间接调用，便于失败注入测试验证回滚/清理路径。
+var (
+	createTemp  = os.CreateTemp
+	renameFile  = os.Rename
+	removeFile  = os.Remove
+	syncFile    = func(f *os.File) error { return f.Sync() }
+	writeToFile = func(f *os.File, b []byte) (int, error) { return f.Write(b) }
 )
 
 // SyncDir 尽力把目录项（rename 结果）刷入磁盘。
@@ -27,7 +37,7 @@ func SyncDir(dir string) {
 // 出错路径会清理临时文件，不留下垃圾。
 func replaceFile(target string, data []byte, mode os.FileMode) (err error) {
 	dir := filepath.Dir(target)
-	f, err := os.CreateTemp(dir, ".facts-*.tmp")
+	f, err := createTemp(dir, ".facts-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -35,22 +45,22 @@ func replaceFile(target string, data []byte, mode os.FileMode) (err error) {
 	defer func() {
 		if err != nil {
 			_ = f.Close()
-			_ = os.Remove(tmp)
+			_ = removeFile(tmp)
 		}
 	}()
 	if err = f.Chmod(mode.Perm()); err != nil {
 		return err
 	}
-	if _, err = f.Write(data); err != nil {
+	if _, err = writeToFile(f, data); err != nil {
 		return err
 	}
-	if err = f.Sync(); err != nil {
+	if err = syncFile(f); err != nil {
 		return err
 	}
 	if err = f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, target)
+	return renameFile(tmp, target)
 }
 
 // WriteFileAtomic 原子替换单个文件，并尽力同步目录项。
@@ -74,28 +84,28 @@ type Pending struct {
 // PrepareAtomic 把新内容写入 target 同目录的临时文件并 fsync，但暂不替换 target。
 // original 用于 rename 失败时回滚原内容。
 func PrepareAtomic(target string, data, original []byte, mode os.FileMode) (*Pending, error) {
-	f, err := os.CreateTemp(filepath.Dir(target), ".facts-*.tmp")
+	f, err := createTemp(filepath.Dir(target), ".facts-*.tmp")
 	if err != nil {
 		return nil, err
 	}
 	tmp := f.Name()
 	if err := f.Chmod(mode.Perm()); err != nil {
 		_ = f.Close()
-		_ = os.Remove(tmp)
+		_ = removeFile(tmp)
 		return nil, err
 	}
-	if _, err := f.Write(data); err != nil {
+	if _, err := writeToFile(f, data); err != nil {
 		_ = f.Close()
-		_ = os.Remove(tmp)
+		_ = removeFile(tmp)
 		return nil, err
 	}
-	if err := f.Sync(); err != nil {
+	if err := syncFile(f); err != nil {
 		_ = f.Close()
-		_ = os.Remove(tmp)
+		_ = removeFile(tmp)
 		return nil, err
 	}
 	if err := f.Close(); err != nil {
-		_ = os.Remove(tmp)
+		_ = removeFile(tmp)
 		return nil, err
 	}
 	return &Pending{target: target, temp: tmp, mode: mode, original: original}, nil
@@ -104,7 +114,7 @@ func PrepareAtomic(target string, data, original []byte, mode os.FileMode) (*Pen
 // Discard 丢弃所有尚未提交的临时文件。
 func Discard(pending []*Pending) {
 	for _, p := range pending {
-		_ = os.Remove(p.temp)
+		_ = removeFile(p.temp)
 	}
 }
 
@@ -113,17 +123,25 @@ func Discard(pending []*Pending) {
 func CommitAll(pending []*Pending) error {
 	for i, p := range pending {
 		// rename 在同一目录内是原子的；逐个提交，失败时按逆序回滚已提交的部分。
-		if err := os.Rename(p.temp, p.target); err != nil {
+		if err := renameFile(p.temp, p.target); err != nil {
 			// 回滚已提交的文件（逆序写回原始内容），避免部分写入。
+			// 回滚失败不立即中止：继续尽力恢复其余文件，并汇总残余状态，
+			// 让调用方明确知道哪些文件可能还停留在新内容上。
+			var rollbackErrs []string
 			for j := i - 1; j >= 0; j-- {
 				prev := pending[j]
 				if rerr := replaceFile(prev.target, prev.original, prev.mode); rerr != nil {
-					return fmt.Errorf("提交失败：%v；回滚 %s 也失败：%v", err, prev.target, rerr)
+					rollbackErrs = append(rollbackErrs,
+						fmt.Sprintf("%s: %v", prev.target, rerr))
 				}
 			}
 			// 清理尚未提交的临时文件。
 			for j := i; j < len(pending); j++ {
-				_ = os.Remove(pending[j].temp)
+				_ = removeFile(pending[j].temp)
+			}
+			if len(rollbackErrs) > 0 {
+				return fmt.Errorf("提交失败：%v；以下文件回滚失败（可能残留新内容，需人工检查）：%s",
+					err, strings.Join(rollbackErrs, "；"))
 			}
 			return err
 		}

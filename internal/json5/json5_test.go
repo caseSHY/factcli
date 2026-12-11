@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"facts/internal/json5"
+	"github.com/caseSHY/factcli/internal/json5"
 )
 
 func TestNormalizeJSON5(t *testing.T) {

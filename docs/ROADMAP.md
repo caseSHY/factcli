@@ -6,6 +6,15 @@
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
 
+## 已完成：0.0.10.a（可靠性与安装）
+
+- Schema 一致性测试（零依赖最小 JSON Schema 校验）与覆盖率 ≥75% 门禁纳入 verify/CI。
+- CI 增加 macOS 真实运行 smoke；修复 fuzz 目标名并新增配置解析 fuzz。
+- 写入失败注入测试；回滚失败汇总残余文件；明确“进程崩溃/断电不承诺自动恢复”。
+- 事实文件写回增加外部编辑哈希复核。
+- 每命令 `--help` 输出完整参数。
+- 模块路径改为 `github.com/caseSHY/factcli`，支持 `go install`。
+
 ## 已完成：0.0.9.a（移除 marker 旧格式）
 
 - 破坏性升级：删除 marker 定位器/字段/参数/文档/测试；旧配置 `E_CONFIG`，迁移到 inline。
@@ -56,14 +65,13 @@
    - JSON 信封增加 `configPath`、`dryRun` 等字段（sync 的 written 已在 0.0.6.a 提供）。
    - hook 决策补充聚合计数。
 5. **工程化**
-   - 模块路径改为 `github.com/caseSHY/factcli`，支持 `go install`。
    - JSON Schema 进入 CI 校验；用户手册英文版；pre-commit 示例纳入文档。
    - 版本源、发布说明、安装渠道（Homebrew）等持续完善。
 
 ## 工程与生态（不含功能扩展）
 
 - Windows 平台支持（含路径分隔符、文件锁、原子写差异）。
-- 安装渠道：Homebrew、`go install`、shell completion。
+- 安装渠道：Homebrew、shell completion（`go install` 已支持）。
 - 安全：密钥熵检测、配置文件严格 UTF-8/大小上限。
 - 测试：真实仓库验收、覆盖率门槛、黄金用例并行化、跨平台 CI 矩阵。
 - 可观测性：CI 注解 / SARIF 输出；大规模仓库性能基准与同文件多 Slot 批量定位。

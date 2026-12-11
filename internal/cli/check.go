@@ -3,12 +3,12 @@ package cli
 
 import (
 	"crypto/sha256"
-	"facts/internal/check"
-	"facts/internal/errs"
-	"facts/internal/model"
-	"facts/internal/report"
-	"facts/internal/vcs"
-	"facts/internal/write"
+	"github.com/caseSHY/factcli/internal/check"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
+	"github.com/caseSHY/factcli/internal/report"
+	"github.com/caseSHY/factcli/internal/vcs"
+	"github.com/caseSHY/factcli/internal/write"
 	"io"
 	"os"
 	"path/filepath"

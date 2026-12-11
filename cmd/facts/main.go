@@ -7,8 +7,8 @@ package main
 import (
 	"os"
 
-	"facts/internal/cli"
-	buildversion "facts/internal/version"
+	"github.com/caseSHY/factcli/internal/cli"
+	buildversion "github.com/caseSHY/factcli/internal/version"
 )
 
 // version 是二进制内嵌版本号。发布构建通过

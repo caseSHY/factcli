@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"strings"
 
-	"facts/internal/json5"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/json5"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // commentSet 保存事实文件中可以重新附着到条目的注释行。

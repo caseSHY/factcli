@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"facts/internal/check"
-	"facts/internal/config"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/check"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // benchRepo builds a synthetic repository with the given number of files and

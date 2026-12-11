@@ -5,32 +5,36 @@
 package cli
 
 import (
-	"facts/internal/config"
-	"facts/internal/errs"
-	"facts/internal/report"
 	"flag"
 	"fmt"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/report"
 	"io"
 	"strings"
 )
 
 // Run 执行 CLI：args 不含程序名，返回进程退出码。
 func Run(args []string, version string, stdout, stderr io.Writer) int {
-	// --help / --version 是全局选项，优先于命令解析。
-	if hasArg(args, "--help", "-h") {
-		printUsage(stdout)
-		return 0
-	}
-	if hasArg(args, "--version", "-V") {
-		fmt.Fprintf(stdout, "facts %s\n", version)
-		return 0
-	}
 	cfgPath, rest, err := extractConfig(args)
 	if err != nil {
 		return fail(stderr, err)
 	}
+	// 版本号优先于帮助；命令级 --help 输出该命令的完整参数说明。
+	if hasArg(args, "--version", "-V") {
+		fmt.Fprintf(stdout, "facts %s\n", version)
+		return 0
+	}
+	if len(rest) > 0 && isCommand(rest[0]) && hasArg(rest[1:], "--help", "-h") {
+		printCommandUsage(stdout, rest[0])
+		return 0
+	}
+	if hasArg(args, "--help", "-h") {
+		printUsage(stdout)
+		return 0
+	}
 	if len(rest) == 0 {
-		return fail(stderr, errs.New(errs.EArgs, "缺少命令；使用 facts describe 查看能力"))
+		return fail(stderr, errs.New(errs.EArgs, "缺少命令；使用 facts --help 查看用法"))
 	}
 	switch rest[0] {
 	case "check":

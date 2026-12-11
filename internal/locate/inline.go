@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"facts/internal/errs"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // InlinePrefix 是内联事实标记的固定前缀：{facts.<key>:<value>}。

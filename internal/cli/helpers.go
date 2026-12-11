@@ -2,9 +2,9 @@
 package cli
 
 import (
-	"facts/internal/config"
-	"facts/internal/model"
 	"fmt"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/model"
 	"io"
 	"sort"
 	"strings"

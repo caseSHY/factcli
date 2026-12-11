@@ -12,10 +12,10 @@ import (
 	"sort"
 	"strings"
 
-	"facts/internal/config"
-	"facts/internal/errs"
-	"facts/internal/locate"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // Options 收窄参与求值的目标范围。

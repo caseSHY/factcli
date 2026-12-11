@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -9,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"facts/internal/errs"
-	"facts/internal/model"
-	"facts/internal/write"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
+	"github.com/caseSHY/factcli/internal/write"
 )
 
 // MarshalCanonical 以规范形式渲染配置（不附带注释），用于工具/测试。
@@ -155,6 +156,11 @@ func SaveFile(path string, c *Config) (bool, error) {
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, errs.New(errs.EIO, "读取 %s 失败: %v", path, err)
+	}
+	// 外部编辑竞态保护：LoadFile 记录的源哈希必须与当前文件一致。
+	if c.hasSource && sha256.Sum256(old) != c.sourceHash {
+		return false, errs.New(errs.EIO,
+			"事实文件在读取后被外部修改，已放弃写入: %s（请重新执行命令）", path)
 	}
 	if bytes.Equal(old, next) {
 		return false, nil

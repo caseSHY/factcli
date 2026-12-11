@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"facts/internal/locate"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // benchJSON 生成一个约 1 MiB 的 JSON 对象，受管字段位于末尾。

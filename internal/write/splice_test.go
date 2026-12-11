@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"facts/internal/write"
+	"github.com/caseSHY/factcli/internal/write"
 )
 
 func TestSplice(t *testing.T) {

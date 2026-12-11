@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.9.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.10.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -50,7 +50,15 @@ facts.json5 ──► Target ──► 定位器 ──► Span
 
 ## 2. 安装与校验
 
-### 2.1 预编译产物
+### 2.1 Go install
+
+```sh
+go install github.com/caseSHY/factcli/cmd/facts@latest
+```
+
+安装到 `$(go env GOPATH)/bin/facts`，需要 Go 1.22+；`facts --version` 可验证版本。
+
+### 2.2 预编译产物
 
 从 [Releases](https://github.com/caseSHY/factcli/releases) 下载对应平台：
 
@@ -75,7 +83,7 @@ shasum -a 256 -c SHA256SUMS   # 需与二进制同目录
 
 全部产物 `CGO_ENABLED=0` 编译，Linux 二进制为静态链接单文件。
 
-### 2.2 从源码构建
+### 2.3 从源码构建
 
 要求 Go 1.22+（仅标准库，无第三方依赖）。
 
@@ -91,7 +99,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.9.a" \
+  -ldflags "-s -w -X main.version=0.0.10.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -318,6 +326,8 @@ facts sync [--json] [--paths <p>...] [--fact <k>...] [--dry-run] [--require-clea
 - 同目录临时文件 → `fsync` → `rename` 原子覆盖，保留原权限位。
 - 写入前重算文件哈希；若检查后文件又被修改，放弃写入并报 `E_IO`。
 - 幂等：`sync` 后再 `sync` 写入 0 字节。
+- **崩溃边界**：`sync` 保证“运行期间发生可控错误时不出现半提交”（准备阶段失败不 rename，提交失败尽力回滚）；
+  **不保证**进程被 `SIGKILL`/断电后的自动恢复——此时可能有部分文件已替换、部分未替换，需人工检查。
 - **写入成功后自动复核**：sync 会对修复后的结果再跑一次判定，确认受管位置已全部一致；
   复核失败会以 `E_IO` 退出 2，不会输出“看似成功”的结果。因此正常修复后不需要再手动 `facts check`。
 - 退出码取**写入前**的状态：本次修复了 drift → 1；干净 → 0；有 blocked → 2。
@@ -443,7 +453,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.9.a",
+{"schema":1,"tool":"facts","version":"0.0.10.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -613,7 +623,7 @@ selector = "[" ( name | "#" index | key "=" value ) "]"
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.9.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.10.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -643,7 +653,7 @@ selector = "[" ( name | "#" index | key "=" value ) "]"
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.9.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.10.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -784,6 +794,7 @@ factcli 与 GAF 的关系：**GAF 决定应该做什么，Agent 决定如何理�
 | 超大 / 二进制拖慢 | 2 MiB 上限 + NUL 嗅探 + UTF-8 校验 |
 | 覆盖人工修改 | `--require-clean` 基于 Git 基线；`tampered` 阻断 |
 | 多文件部分写入 | `sync` 两阶段提交：全部临时文件就绪后统一 rename；失败回滚已替换文件 |
+| 进程被强杀/断电 | **不承诺自动恢复**：两阶段提交只处理可捕获的运行时错误；进程崩溃/断电可能残留部分已 rename 文件与 `.facts-*.tmp`，需要人工 `facts check` 核查并清理临时文件（无持久化事务日志） |
 | 维护命令并发 | 事实文件进程级排他锁；锁文件位于临时目录 |
 | 改写版本库元数据 | `.git/` `.hg/` `.svn/` 在保护清单中 |
 | 并发写同一文件 | 同目录临时文件 + `fsync` + `rename` 原子替换 |
@@ -870,7 +881,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.9.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.10.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

@@ -55,6 +55,15 @@ argv ──► cli.Run ──► 事实文件发现/解析（config，JSON5）
             两阶段提交 write.PrepareAtomic → CommitAll（rename + 回滚）
 ```
 
+### 写入保证边界
+
+- `PrepareAtomic` 全部成功后才进入 `CommitAll`；单个 rename 在 POSIX 同目录内是原子操作。
+- 提交过程中 rename 失败：尽力回滚已替换文件；**回滚失败会汇总所有恢复失败的文件**并报告，不声称已恢复。
+- 两阶段提交**不是**跨文件系统级全局事务；进程在提交中途被 `SIGKILL`/断电时可能留下部分已提交文件，
+  没有持久化事务日志，因此**不承诺自动恢复**；临时文件 `.facts-*.tmp` 需人工清理。
+- `sync` 写入前对每个文件重算 sha256，检查后文件被外部修改则整体放弃并报 `E_IO`。
+- 事实文件维护写回前校验“读取时哈希”，外部编辑过配置会拒绝覆盖。
+
 ## 3. 复杂度边界
 
 n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T = Target 数。
@@ -87,7 +96,10 @@ n = 文件字节数，S = Slot 数，F = 受管文件数，d = 路径段数，T 
 | 竞态 | `go test -race ./...` | CI |
 | 模糊测试 | `go test -run '^$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5` 等 | CI |
 | 复杂度基线 | `make bench` | 本地/评审，不做硬性阈值（避免抖动） |
+| Schema 一致性 | `make schema-check`（同时由 `go test` 覆盖） | 本地 / CI |
+| 覆盖率门禁 | `make cover-check`（internal 总覆盖率 ≥75%） | 本地 / CI（verify） |
 | 仓库文档事实 | `make facts-check`（或 `make verify` 中的 `facts check`） | 本地 / CI |
+| 失败注入 | `go test ./internal/write`（create/write/fsync/rename/rollback 注入） | 本地 / CI |
 | 版本注入 | `make verify` | 本地 / CI / release |
 | 交叉编译 | `make cross` | CI / release |
 | 依赖零第三方 | `go.mod` 无 require、`go list -m all` 仅模块自身 | 评审 |

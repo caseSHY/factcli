@@ -3,7 +3,7 @@ package model_test
 import (
 	"testing"
 
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 func TestParseNumberEquality(t *testing.T) {

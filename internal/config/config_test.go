@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"facts/internal/config"
 	"facts/internal/model"
@@ -178,4 +179,54 @@ func TestFindFactsFile(t *testing.T) {
 	if _, err := config.LoadFile(filepath.Join(root, "missing.json5")); err == nil {
 		t.Fatal("LoadFile missing should fail")
 	}
+}
+
+// TestParseDuplicateStrictJSON 验证严格 JSON 配置与 JSON5 配置都拒绝重复 key。
+func TestParseDuplicateStrictJSON(t *testing.T) {
+	if _, err := parse(t, `{"version":1,"facts":{"a":"x","a":"y"}}`); err == nil {
+		t.Fatal("严格 JSON 重复 key 应报 E_CONFIG")
+	}
+	if _, err := parse(t, `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"json","path":"x","path":"y"}]}`); err == nil {
+		t.Fatal("target 内重复字段应报 E_CONFIG")
+	}
+}
+
+// TestValidateValueRejectsControlChars 验证事实值不允许控制字符。
+func TestValidateValueRejectsControlChars(t *testing.T) {
+	if err := config.ValidateValue(model.String("a\x01b")); err == nil {
+		t.Fatal("控制字符应被拒绝")
+	}
+	if err := config.ValidateValue(model.String("正常值 #/[]")); err != nil {
+		t.Fatalf("普通字符不应被拒绝: %v", err)
+	}
+}
+
+// TestValidateMarkerClosingToken 验证 marker 目标的事实值不得包含闭合标记。
+func TestValidateMarkerClosingToken(t *testing.T) {
+	c := &config.Config{
+		Version: 1,
+		Facts:   map[string]model.Value{"app.version": model.String("1[/app.version]2")},
+		Targets: []model.Target{{Fact: "app.version", File: "README.md", Format: "marker"}},
+	}
+	if err := config.Validate(c); err == nil {
+		t.Fatal("含 marker 闭合符的事实值应报错")
+	}
+}
+
+// TestLockExclusive 验证配置文件进程锁的互斥与释放。
+func TestLockExclusive(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "facts.json5")
+	l1, err := config.Acquire(path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.Acquire(path, 80*time.Millisecond); err == nil {
+		t.Fatal("锁被占用时第二次 Acquire 应失败")
+	}
+	l1.Release()
+	l2, err := config.Acquire(path, time.Second)
+	if err != nil {
+		t.Fatalf("释放后应能重新获取锁: %v", err)
+	}
+	l2.Release()
 }

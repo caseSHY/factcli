@@ -1,0 +1,11 @@
+# 将 factcli 接入 pre-commit 的示例配置（复制到仓库根 .pre-commit-config.yaml）。
+# 需要先把 facts 可执行文件放入 PATH。
+repos:
+  - repo: local
+    hooks:
+      - id: factcli-check
+        name: facts check（事实一致性）
+        entry: facts check --hook
+        language: system
+        pass_filenames: false
+        always_run: true

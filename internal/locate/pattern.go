@@ -8,14 +8,20 @@ import (
 	"facts/internal/model"
 )
 
-// MaxPatternFileBytes is the largest file a pattern locator accepts (1 MiB).
+// MaxPatternFileBytes 是 pattern 定位器接受的最大文件大小（1 MiB）。
+// pattern 采用 O(文件大小 × 模板数) 的朴素扫描，限制大小可避免病态耗时。
 const MaxPatternFileBytes = 1 << 20
 
-// MaxPatternChars is the pattern template length limit.
+// MaxPatternChars 是 pattern 模板的最大长度。
 const MaxPatternChars = 256
 
+// patternLocator 按“恰好一个 '*'”的模板定位取值区间。
 type patternLocator struct{}
 
+// Locate 在文件中查找模板 prefix*suffix 的唯一命中区间。
+//
+// 模板必须恰好含一个 '*'；suffix 为空时匹配到行尾。命中 0 处按 missing、
+// 多处按 ambiguous 处理，保证 pattern 定位不会静默改写错误位置。
 func (patternLocator) Locate(content []byte, t model.Target) ([]model.Span, error) {
 	tmpl := t.Pattern
 	if len(tmpl) > MaxPatternChars || strings.Count(tmpl, "*") != 1 {
@@ -28,6 +34,7 @@ func (patternLocator) Locate(content []byte, t model.Target) ([]model.Span, erro
 	prefix, suffix := tmpl[:star], tmpl[star+1:]
 	var spans []model.Span
 	search := 0
+	// 从上次命中之后继续搜索；零宽匹配必须前进一步，否则会无限循环。
 	for search <= len(content) {
 		pi := bytes.Index(content[search:], []byte(prefix))
 		if pi < 0 {
@@ -49,6 +56,8 @@ func (patternLocator) Locate(content []byte, t model.Target) ([]model.Span, erro
 			matchEnd = matchStart + si
 		}
 		spans = append(spans, model.Span{Start: matchStart, End: matchEnd})
+		// 有宽度时从命中末尾继续，避免同一段文本被重复计数；
+		// 零宽命中则前进一个字节，保证循环收敛。
 		if matchEnd > matchStart {
 			search = matchEnd
 		} else {

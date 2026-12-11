@@ -1,4 +1,7 @@
-// Package config loads, validates, and canonically rewrites the facts file.
+// Package config 负责加载、校验并以规范形式重写事实配置文件。
+//
+// 配置同时接受 JSON 与 JSON5：严格 JSON 走快速路径，其余先归一化为严格
+// JSON 再交给 encoding/json 解码；两条路径都必须拒绝重复 key，避免配置歧义。
 package config
 
 import (
@@ -15,20 +18,24 @@ import (
 	"facts/internal/model"
 )
 
-// CandidateNames are the recognized facts filenames, in discovery order.
+// CandidateNames 是可识别的事实文件名，按发现优先级排列。
 var CandidateNames = []string{"facts.json5", "facts.json"}
 
-// DefaultName is the preferred (JSON5) facts filename.
+// DefaultName 是首选（JSON5）事实文件名。
 const DefaultName = "facts.json5"
 
-// Config is the parsed facts file.
+// Config 是解析后的事实文件。
 type Config struct {
+	// Version 是配置 schema 版本，当前只支持 1。
 	Version int
-	Facts   map[string]model.Value
+	// Facts 是权威事实表：key -> 值。
+	Facts map[string]model.Value
+	// Targets 是受管位置清单。
 	Targets []model.Target
 }
 
-// Clone returns a deep copy suitable for maintenance commands.
+// Clone 返回深拷贝，供维护命令在“读-改-写”时避免污染原配置。
+// map 与 slice 都会复制，元素本身是不可变值类型。
 func (c *Config) Clone() *Config {
 	cp := &Config{Version: c.Version, Facts: make(map[string]model.Value, len(c.Facts)), Targets: append([]model.Target(nil), c.Targets...)}
 	for k, v := range c.Facts {
@@ -37,8 +44,8 @@ func (c *Config) Clone() *Config {
 	return cp
 }
 
-// LoadFile reads and validates one facts file. The file may be JSON5:
-// comments, unquoted keys, single quotes and trailing commas are accepted.
+// LoadFile 读取并校验一个事实文件。文件可以是 JSON5：注释、裸 key、
+// 单引号与尾随逗号都会被接受。
 func LoadFile(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -55,7 +62,7 @@ func LoadFile(path string) (*Config, error) {
 	return c, nil
 }
 
-// Find walks up from startDir looking for the first facts file.
+// Find 从 startDir 开始逐级向上查找第一个事实文件。
 func Find(startDir string) (string, bool) {
 	dir, err := filepath.Abs(startDir)
 	if err != nil {
@@ -68,6 +75,7 @@ func Find(startDir string) (string, bool) {
 				return path, true
 			}
 		}
+		// 到达文件系统根后停止，避免无限向上。
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return "", false
@@ -76,12 +84,16 @@ func Find(startDir string) (string, bool) {
 	}
 }
 
+// rawConfig 是配置的解码中间层；version/facts 用指针区分“字段缺失”与“零值”，
+// 这样缺 version 或 facts 时可以给出明确错误。
 type rawConfig struct {
 	Version *json.Number                `json:"version"`
 	Facts   *map[string]json.RawMessage `json:"facts"`
 	Targets []rawTarget                 `json:"targets"`
 }
 
+// rawTarget 是 target 的解码中间层；可选字段用指针记录是否显式出现，
+// 后续会转成 model.Target 的 MarkerSet / EncodeSet。
 type rawTarget struct {
 	Fact    string  `json:"fact"`
 	File    string  `json:"file"`
@@ -92,12 +104,17 @@ type rawTarget struct {
 	Encode  *string `json:"encode"`
 }
 
-// Parse normalizes JSON5 to strict JSON, then decodes and validates it.
+// Parse 先把 JSON5 归一化为严格 JSON，再解码并做完整校验。
 func Parse(data []byte) (*Config, error) {
-	// Strict JSON (including our own canonical output) skips the JSON5
-	// normalization pass entirely.
+	// 严格 JSON（包括本工具自己的规范输出）完全跳过 JSON5 归一化。
 	normalized := data
-	if !json.Valid(data) {
+	if json.Valid(data) {
+		// 严格 JSON 快速路径仍需检测重复 key，避免与 JSON5 归一化路径语义不一致
+		//（重复 key 会静默 last-wins，属于配置歧义）。
+		if err := json5.CheckDuplicateKeys(data); err != nil {
+			return nil, errs.New(errs.EConfig, "facts 配置非法: %v", err)
+		}
+	} else {
 		var err error
 		normalized, err = json5.Normalize(data)
 		if err != nil {
@@ -106,6 +123,7 @@ func Parse(data []byte) (*Config, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(normalized))
 	dec.UseNumber()
+	// 拒绝未知字段：拼错的配置项应显式报错，而不是被静默忽略。
 	dec.DisallowUnknownFields()
 	var raw rawConfig
 	if err := dec.Decode(&raw); err != nil {
@@ -118,6 +136,7 @@ func Parse(data []byte) (*Config, error) {
 		return nil, errs.New(errs.EConfig, "facts 配置缺少 version")
 	}
 	if n, err := raw.Version.Int64(); err != nil || n != 1 {
+		// 当前 schema 只接受 version=1；未来升级需要显式迁移。
 		return nil, errs.New(errs.EConfig, "version 必须是整数 1")
 	}
 	if raw.Facts == nil {
@@ -156,6 +175,7 @@ func Parse(data []byte) (*Config, error) {
 	return c, nil
 }
 
+// ensureEOF 确认第一个 JSON 值之后没有多余内容（第二个值或尾随垃圾）。
 func ensureEOF(dec *json.Decoder) error {
 	var extra json.RawMessage
 	if err := dec.Decode(&extra); err != io.EOF {
@@ -167,6 +187,7 @@ func ensureEOF(dec *json.Decoder) error {
 	return nil
 }
 
+// parseValue 按 JSON 值类型把原始消息解析为事实值。
 func parseValue(raw json.RawMessage) (model.Value, error) {
 	trim := bytes.TrimSpace(raw)
 	if len(trim) == 0 {
@@ -174,6 +195,7 @@ func parseValue(raw json.RawMessage) (model.Value, error) {
 	}
 	switch trim[0] {
 	case '"':
+		// 字符串：先按 JSON 解码，再复用 ValidateValue 做统一校验。
 		var s string
 		if err := json.Unmarshal(trim, &s); err != nil {
 			return model.Value{}, err
@@ -184,12 +206,14 @@ func parseValue(raw json.RawMessage) (model.Value, error) {
 		}
 		return v, nil
 	case 't', 'f':
+		// 布尔：严格 JSON 下只有 true/false 两个合法值。
 		var b bool
 		if err := json.Unmarshal(trim, &b); err != nil {
 			return model.Value{}, err
 		}
 		return model.Boolean(b), nil
 	default:
+		// 其余按数字处理；null/数组等非法类型由 Unmarshal 报错。
 		var n json.Number
 		if err := json.Unmarshal(trim, &n); err != nil {
 			return model.Value{}, errors.New("值只能是 string / number / bool")
@@ -202,6 +226,8 @@ func parseValue(raw json.RawMessage) (model.Value, error) {
 	}
 }
 
+// looksLikeSecret 用常见密钥前缀与私钥标记做一次粗筛，
+// 在配置层阻止把敏感信息写进仓库（宁可误报，不可漏报）。
 func looksLikeSecret(s string) bool {
 	for _, p := range []string{"AKIA", "ghp_", "gho_", "sk-"} {
 		if strings.HasPrefix(s, p) {

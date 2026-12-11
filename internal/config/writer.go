@@ -14,8 +14,10 @@ import (
 	"facts/internal/write"
 )
 
-// MarshalCanonical renders cfg in the canonical form: facts sorted by key,
-// targets sorted by (file, fact, locator), two-space indent, LF, final newline.
+// MarshalCanonical 以规范形式渲染配置：facts 按 key 排序，targets 按
+// (file, fact, locator) 排序，两空格缩进、LF 换行、末尾带换行符。
+//
+// 规范形式保证语义相同的配置产生完全相同的字节，便于 diff、校验与提交。
 func MarshalCanonical(c *Config) []byte {
 	var b bytes.Buffer
 	b.WriteString("{\n  \"version\": 1,\n  \"facts\": {")
@@ -66,11 +68,13 @@ func MarshalCanonical(c *Config) []byte {
 	return b.Bytes()
 }
 
+// quote 把字符串编码为 JSON 字符串字面量（string 的 json.Marshal 不会失败）。
 func quote(s string) string {
 	q, _ := json.Marshal(s)
 	return string(q)
 }
 
+// factLiteral 按事实值类型渲染 JSON 字面量。
 func factLiteral(v model.Value) string {
 	switch v.Kind {
 	case model.KindString:
@@ -82,6 +86,7 @@ func factLiteral(v model.Value) string {
 	}
 }
 
+// targetJSON 手写单个 target 的紧凑 JSON 对象，保证字段顺序与省略规则稳定。
 func targetJSON(t model.Target) string {
 	var b strings.Builder
 	b.WriteString("{ \"fact\": " + quote(t.Fact) + ", \"file\": " + quote(t.File) + ", \"format\": " + quote(t.Format))
@@ -91,6 +96,7 @@ func targetJSON(t model.Target) string {
 	if t.Pattern != "" {
 		b.WriteString(", \"pattern\": " + quote(t.Pattern))
 	}
+	// 可选字段在“有值”或“曾显式设置”时输出，避免丢掉用户的显式选择。
 	if t.Marker != "" || t.MarkerSet {
 		b.WriteString(", \"marker\": " + quote(t.MarkerName()))
 	}
@@ -101,8 +107,9 @@ func targetJSON(t model.Target) string {
 	return b.String()
 }
 
-// SaveFile validates cfg, then writes the canonical form to path. It reports
-// whether the file actually changed.
+// SaveFile 先校验 cfg，再把规范形式写入 path，并报告文件是否实际发生变化。
+//
+// 内容相同就不落盘，避免只读命令产生无意义 mtime 变化；写入使用原子替换。
 func SaveFile(path string, c *Config) (bool, error) {
 	if err := Validate(c); err != nil {
 		return false, errs.New(errs.EConfig, "%v", err)
@@ -121,7 +128,7 @@ func SaveFile(path string, c *Config) (bool, error) {
 	return true, nil
 }
 
-// Diff renders the pending change between the current file and cfg, for --dry-run.
+// Diff 渲染当前文件与 cfg 之间的待提交变化，供 --dry-run 使用。
 func Diff(path string, c *Config) (string, error) {
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
@@ -130,20 +137,22 @@ func Diff(path string, c *Config) (string, error) {
 	return LineDiff(filepath.Base(path), string(old), string(MarshalCanonical(c))), nil
 }
 
-// LineDiff is a deterministic, minimal-ish line diff: common prefix and suffix
-// lines are elided, changed lines are shown with -/+ prefixes.
+// LineDiff 生成确定性、尽量精简的行级 diff：省略公共前后缀行，
+// 变化行分别以 '-' / '+' 前缀展示。
 func LineDiff(name, old, next string) string {
 	if old == next {
 		return ""
 	}
 	split := func(s string) []string {
 		lines := strings.Split(s, "\n")
+		// 末尾换行会产生一个空元素，这里去掉以统一行数计算。
 		if len(lines) > 0 && lines[len(lines)-1] == "" {
 			lines = lines[:len(lines)-1]
 		}
 		return lines
 	}
 	a, b := split(old), split(next)
+	// 先找公共前缀，再从剩余部分尾部找公共后缀，只输出真正变化的中段。
 	pre := 0
 	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
 		pre++

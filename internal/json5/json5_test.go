@@ -64,6 +64,9 @@ func TestNormalizeRejects(t *testing.T) {
 		`{"a": "unterminated}`,
 		`{a 1}`,
 		`{"a": 01}`,
+		`{"a": --1}`,
+		`{"a": +-1}`,
+		`--0`,
 	}
 	for _, src := range bad {
 		if _, err := json5.Normalize([]byte(src)); err == nil {
@@ -156,5 +159,24 @@ func TestSkipTriviaAndScanValue(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(val[end:])); got != "// tail" {
 		t.Fatalf("ScanValue end points at %q", got)
+	}
+}
+
+// TestCheckDuplicateKeys 验证严格 JSON 快速路径的重复 key 检测。
+func TestCheckDuplicateKeys(t *testing.T) {
+	bad := []string{
+		`{"a":1,"a":2}`,
+		`{"x":{"a":1,"a":2}}`,
+		`[{"a":1,"a":2}]`,
+		`{"a":{"b":1},"a":{"b":2}}`,
+	}
+	for _, src := range bad {
+		if err := json5.CheckDuplicateKeys([]byte(src)); err == nil {
+			t.Fatalf("CheckDuplicateKeys(%q) 应报重复 key", src)
+		}
+	}
+	good := `{"a":1,"b":{"c":2,"d":3},"e":[1,{"f":4}]}`
+	if err := json5.CheckDuplicateKeys([]byte(good)); err != nil {
+		t.Fatalf("合法 JSON 不应报错: %v", err)
 	}
 }

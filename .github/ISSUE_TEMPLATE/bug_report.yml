@@ -1,0 +1,37 @@
+name: Bug 报告
+description: 报告可复现的行为错误
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先运行 `facts describe --json` 并附上版本信息。不要粘贴真实密钥。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 实际行为与期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 命令、最小 facts.json5、目标文件内容
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: 输出与退出码
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: facts describe --json 的 version / 安装方式 / 平台
+    validations:
+      required: true

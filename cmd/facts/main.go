@@ -8,8 +8,8 @@ import (
 )
 
 // version is injected at release build time with
-// -ldflags "-X main.version=0.0.1.a".
-var version = "0.0.1.a"
+// -ldflags "-X main.version=0.0.2.a".
+var version = "0.0.2.a"
 
 func main() {
 	os.Exit(cli.Run(os.Args[1:], version, os.Stdout, os.Stderr))

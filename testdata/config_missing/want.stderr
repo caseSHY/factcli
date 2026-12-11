@@ -1,0 +1,1 @@
+error  E_CONFIG  未找到 facts 配置文件（facts.json5 或 facts.json）；请在仓库根创建，或用 --config 指定

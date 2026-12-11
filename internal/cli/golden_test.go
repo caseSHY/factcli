@@ -16,7 +16,7 @@ import (
 	"facts/internal/cli"
 )
 
-const testVersion = "0.0.1.a"
+const testVersion = "0.0.2.a"
 
 func TestGolden(t *testing.T) {
 	cases, err := filepath.Glob("../../testdata/*")
@@ -326,5 +326,16 @@ func TestDescribeVersionInjection(t *testing.T) {
 	}
 	if got["version"] != testVersion {
 		t.Fatalf("version = %v, want %s", got["version"], testVersion)
+	}
+	cfg, ok := got["config"].(map[string]any)
+	if !ok {
+		t.Fatalf("describe --json missing config capability: %v", got["config"])
+	}
+	if cfg["default"] != "facts.json5" || cfg["flag"] != "--config" {
+		t.Fatalf("config capability = %v", cfg)
+	}
+	candidates, _ := cfg["candidates"].([]any)
+	if len(candidates) != 2 || candidates[0] != "facts.json5" || candidates[1] != "facts.json" {
+		t.Fatalf("config candidates = %v", cfg["candidates"])
 	}
 }

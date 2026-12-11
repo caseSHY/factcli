@@ -2,10 +2,12 @@ package locate
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strings"
 
 	"facts/internal/errs"
+	"facts/internal/json5"
 	"facts/internal/model"
 )
 
@@ -123,413 +125,181 @@ func (jsonLocator) Locate(content []byte, t model.Target) ([]model.Span, error) 
 	if err != nil {
 		return nil, errs.New(errs.EConfig, "%s: 非法路径 %q: %v", t.File, t.Path, err)
 	}
-	return resolvePath(content, skipTrivia(content, bomLen(content)), segs)
+	start := json5.SkipTrivia(content, json5.BOMLen(content))
+	span, err := resolvePath(content, start, segs)
+	if err != nil {
+		return nil, err
+	}
+	return []model.Span{{Start: span.Start, End: span.End}}, nil
 }
 
-func resolvePath(c []byte, i int, segs []pathSegment) ([]model.Span, error) {
+// locateError keeps blocked/config errors intact and wraps parser failures as
+// structural ambiguity.
+func locateError(err error) error {
+	var le *Error
+	if errors.As(err, &le) {
+		return err
+	}
+	var ee *errs.Error
+	if errors.As(err, &ee) {
+		return err
+	}
+	return ambiguousMsg("文件结构无法解析: %v", err)
+}
+
+func resolvePath(c []byte, i int, segs []pathSegment) (json5.Span, error) {
 	if len(segs) == 0 {
-		end, err := scanValue(c, i)
+		end, err := json5.ScanValue(c, i)
 		if err != nil {
-			return nil, err
+			return json5.Span{}, locateError(err)
 		}
-		return []model.Span{{Start: i, End: end}}, nil
+		return json5.Span{Start: i, End: end}, nil
 	}
 	seg := segs[0]
 	if i >= len(c) {
-		return nil, missingMsg("路径不存在")
+		return json5.Span{}, missingMsg("路径不存在")
 	}
 	if c[i] == '[' {
-		return nil, errs.New(errs.EConfig, "路径段 %q 穿过数组但未给选择器", seg.key)
+		return json5.Span{}, errs.New(errs.EConfig, "路径段 %q 穿过数组但未给选择器", seg.key)
 	}
 	if c[i] != '{' {
-		return nil, missingMsg("路径不存在")
+		return json5.Span{}, missingMsg("路径不存在")
 	}
-	members, _, err := objectMembers(c, i)
-	if err != nil {
-		return nil, err
-	}
-	var valueStart int
-	found := false
-	for _, m := range members {
-		if m.key == seg.key {
-			valueStart, found = m.valStart, true
-			break
+	var value json5.Span
+	matches := 0
+	if _, err := json5.WalkObject(c, i, func(m json5.Member) error {
+		if json5.KeyEqual(m.KeyRaw, seg.key) {
+			matches++
+			if matches == 1 {
+				value = m.Value
+			}
 		}
+		return nil
+	}); err != nil {
+		return json5.Span{}, locateError(err)
 	}
-	if !found {
-		return nil, missingMsg("路径不存在")
+	if matches == 0 {
+		return json5.Span{}, missingMsg("路径不存在")
+	}
+	if matches > 1 {
+		return json5.Span{}, ambiguousMsg("重复 key %q", seg.key)
 	}
 	if seg.sel == nil {
-		return resolvePath(c, valueStart, segs[1:])
+		return resolvePath(c, value.Start, segs[1:])
 	}
-	if valueStart >= len(c) || c[valueStart] != '[' {
-		return nil, missingMsg("路径不存在")
+	if value.Start >= len(c) || c[value.Start] != '[' {
+		return json5.Span{}, missingMsg("路径不存在")
 	}
-	starts, err := selectElements(c, valueStart, seg.sel)
+	selected, err := selectElements(c, value.Start, seg.sel)
 	if err != nil {
-		return nil, err
+		return json5.Span{}, err
 	}
-	if len(starts) == 0 {
-		return nil, missingMsg("路径不存在")
+	if len(selected) == 0 {
+		return json5.Span{}, missingMsg("路径不存在")
 	}
-	if len(starts) > 1 {
-		return nil, ambiguousMsg("命中 %d 处", len(starts))
+	if len(selected) > 1 {
+		return json5.Span{}, ambiguousMsg("命中 %d 处", len(selected))
 	}
-	return resolvePath(c, starts[0], segs[1:])
+	return resolvePath(c, selected[0], segs[1:])
 }
 
 func selectElements(c []byte, i int, sel *selector) ([]int, error) {
-	elements, _, err := arrayElements(c, i)
-	if err != nil {
-		return nil, err
-	}
 	var starts []int
-	for idx, el := range elements {
+	index := 0
+	if _, err := json5.WalkArray(c, i, func(el json5.Span) error {
 		var matched bool
+		var err error
 		switch sel.kind {
 		case selectorIndex:
-			matched = idx == sel.index
+			matched = index == sel.index
 		case selectorName:
-			if matched, err = elementNameEquals(c, el, sel.name); err != nil {
-				return nil, err
-			}
+			matched, err = elementNameEquals(c, el, sel.name)
 		case selectorField:
-			if matched, err = elementFieldEquals(c, el, sel.field, sel.value); err != nil {
-				return nil, err
-			}
+			matched, err = elementFieldEquals(c, el, sel.field, sel.value)
+		}
+		index++
+		if err != nil {
+			return err
 		}
 		if matched {
 			starts = append(starts, el.Start)
 		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	return starts, nil
 }
 
-func elementNameEquals(c []byte, el model.Span, name string) (bool, error) {
-	i := skipTrivia(c, el.Start)
+func elementNameEquals(c []byte, el json5.Span, name string) (bool, error) {
+	i := json5.SkipTrivia(c, el.Start)
 	if i >= el.End {
-		return false, malformedJSON("数组元素为空")
+		return false, locateError(fmt.Errorf("数组元素为空"))
 	}
 	if c[i] == '{' {
-		members, _, err := objectMembers(c, i)
-		if err != nil {
-			return false, err
-		}
-		for _, m := range members {
-			if m.key == "name" {
-				text, ok := scalarText(c, m.valStart, m.valEnd)
-				return ok && text == name, nil
+		var value json5.Span
+		count := 0
+		if _, err := json5.WalkObject(c, i, func(m json5.Member) error {
+			if json5.KeyEqual(m.KeyRaw, "name") {
+				count++
+				if count == 1 {
+					value = m.Value
+				}
 			}
+			return nil
+		}); err != nil {
+			return false, locateError(err)
 		}
-		return false, errs.New(errs.EConfig, "裸名匹配的数组元素缺少 name 字段")
+		if count == 0 {
+			return false, errs.New(errs.EConfig, "裸名匹配的数组元素缺少 name 字段")
+		}
+		if count > 1 {
+			return false, ambiguousMsg("重复 key %q", "name")
+		}
+		text, ok := scalarText(c, value.Start, value.End)
+		return ok && text == name, nil
 	}
 	text, ok := scalarText(c, i, el.End)
 	return ok && text == name, nil
 }
 
-func elementFieldEquals(c []byte, el model.Span, field, value string) (bool, error) {
-	i := skipTrivia(c, el.Start)
+func elementFieldEquals(c []byte, el json5.Span, field, value string) (bool, error) {
+	i := json5.SkipTrivia(c, el.Start)
 	if i >= el.End || c[i] != '{' {
 		return false, nil
 	}
-	members, _, err := objectMembers(c, i)
-	if err != nil {
-		return false, err
-	}
-	for _, m := range members {
-		if m.key == field {
-			text, ok := scalarText(c, m.valStart, m.valEnd)
-			return ok && text == value, nil
+	var fieldValue json5.Span
+	count := 0
+	if _, err := json5.WalkObject(c, i, func(m json5.Member) error {
+		if json5.KeyEqual(m.KeyRaw, field) {
+			count++
+			if count == 1 {
+				fieldValue = m.Value
+			}
 		}
+		return nil
+	}); err != nil {
+		return false, locateError(err)
 	}
-	return false, nil
+	if count == 0 {
+		return false, nil
+	}
+	if count > 1 {
+		return false, ambiguousMsg("重复 key %q", field)
+	}
+	text, ok := scalarText(c, fieldValue.Start, fieldValue.End)
+	return ok && text == value, nil
 }
 
 // scalarText decodes a scalar token to comparable text.
 func scalarText(c []byte, start, end int) (string, bool) {
-	i := skipTrivia(c, start)
+	i := json5.SkipTrivia(c, start)
 	if i >= end || i >= len(c) {
 		return "", false
 	}
 	if c[i] == '"' || c[i] == '\'' {
-		s, _, err := decodeString(c, i)
+		s, _, err := json5.ReadString(c, i)
 		return s, err == nil
 	}
 	return string(bytes.TrimSpace(c[i:end])), true
-}
-
-// --- Tolerant JSON5 scanner: locates structure, never builds a document ---
-
-type member struct {
-	key      string
-	valStart int
-	valEnd   int
-}
-
-func bomLen(c []byte) int {
-	if len(c) >= 3 && c[0] == 0xEF && c[1] == 0xBB && c[2] == 0xBF {
-		return 3
-	}
-	return 0
-}
-
-func isSpace(ch byte) bool {
-	switch ch {
-	case ' ', '\t', '\n', '\r', '\f', '\v':
-		return true
-	}
-	return false
-}
-
-func skipTrivia(c []byte, i int) int {
-	for i < len(c) {
-		ch := c[i]
-		if isSpace(ch) {
-			i++
-			continue
-		}
-		if ch == '/' && i+1 < len(c) {
-			switch c[i+1] {
-			case '/':
-				if n := bytes.IndexByte(c[i+2:], '\n'); n < 0 {
-					return len(c)
-				} else {
-					i += n + 3
-				}
-				continue
-			case '*':
-				if n := bytes.Index(c[i+2:], []byte("*/")); n < 0 {
-					return len(c)
-				} else {
-					i += n + 4
-				}
-				continue
-			}
-		}
-		return i
-	}
-	return i
-}
-
-func decodeString(c []byte, i int) (string, int, error) {
-	q := c[i]
-	i++
-	var b strings.Builder
-	for i < len(c) {
-		ch := c[i]
-		if ch == '\\' {
-			if i+1 >= len(c) {
-				return "", 0, malformedJSON("字符串转义不完整")
-			}
-			switch esc := c[i+1]; esc {
-			case 'n':
-				b.WriteByte('\n')
-				i += 2
-			case 'r':
-				b.WriteByte('\r')
-				i += 2
-			case 't':
-				b.WriteByte('\t')
-				i += 2
-			case 'b':
-				b.WriteByte('\b')
-				i += 2
-			case 'f':
-				b.WriteByte('\f')
-				i += 2
-			case 'v':
-				b.WriteByte('\v')
-				i += 2
-			case '0':
-				b.WriteByte(0)
-				i += 2
-			case 'u':
-				if i+6 > len(c) {
-					return "", 0, malformedJSON("\\u 转义不完整")
-				}
-				var r rune
-				for k := i + 2; k < i+6; k++ {
-					d := hexVal(c[k])
-					if d < 0 {
-						return "", 0, malformedJSON("\\u 转义含非十六进制字符")
-					}
-					r = r*16 + rune(d)
-				}
-				b.WriteRune(r)
-				i += 6
-			default:
-				b.WriteByte(esc)
-				i += 2
-			}
-			continue
-		}
-		if ch == q {
-			return b.String(), i + 1, nil
-		}
-		if ch == '\n' || ch == '\r' {
-			return "", 0, malformedJSON("字符串未闭合")
-		}
-		b.WriteByte(ch)
-		i++
-	}
-	return "", 0, malformedJSON("字符串未闭合")
-}
-
-func hexVal(ch byte) int {
-	switch {
-	case ch >= '0' && ch <= '9':
-		return int(ch - '0')
-	case ch >= 'a' && ch <= 'f':
-		return int(ch-'a') + 10
-	case ch >= 'A' && ch <= 'F':
-		return int(ch-'A') + 10
-	}
-	return -1
-}
-
-func readKey(c []byte, i int) (string, int, error) {
-	if c[i] == '"' || c[i] == '\'' {
-		return decodeString(c, i)
-	}
-	start := i
-	for i < len(c) {
-		ch := c[i]
-		if isSpace(ch) || ch == ':' || ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ',' {
-			break
-		}
-		if ch == '/' && i+1 < len(c) && (c[i+1] == '/' || c[i+1] == '*') {
-			break
-		}
-		i++
-	}
-	if i == start {
-		return "", 0, malformedJSON("缺少 key")
-	}
-	return string(c[start:i]), i, nil
-}
-
-func scanValue(c []byte, i int) (int, error) {
-	i = skipTrivia(c, i)
-	if i >= len(c) {
-		return 0, malformedJSON("文件意外结束")
-	}
-	switch c[i] {
-	case '{':
-		_, end, err := objectMembers(c, i)
-		return end, err
-	case '[':
-		_, end, err := arrayElements(c, i)
-		return end, err
-	case '"', '\'':
-		_, end, err := decodeString(c, i)
-		return end, err
-	default:
-		return scanPrimitive(c, i)
-	}
-}
-
-func scanPrimitive(c []byte, i int) (int, error) {
-	start := i
-	for i < len(c) {
-		ch := c[i]
-		if isSpace(ch) || ch == ',' || ch == '}' || ch == ']' {
-			break
-		}
-		if ch == '/' && i+1 < len(c) && (c[i+1] == '/' || c[i+1] == '*') {
-			break
-		}
-		i++
-	}
-	if i == start {
-		return 0, malformedJSON("无法识别的值")
-	}
-	return i, nil
-}
-
-func objectMembers(c []byte, i int) ([]member, int, error) {
-	if i >= len(c) || c[i] != '{' {
-		return nil, 0, malformedJSON("应为对象")
-	}
-	i++
-	seen := map[string]bool{}
-	var members []member
-	for {
-		i = skipTrivia(c, i)
-		if i >= len(c) {
-			return nil, 0, malformedJSON("对象未闭合")
-		}
-		if c[i] == '}' {
-			return members, i + 1, nil
-		}
-		key, end, err := readKey(c, i)
-		if err != nil {
-			return nil, 0, err
-		}
-		i = skipTrivia(c, end)
-		if i >= len(c) || c[i] != ':' {
-			return nil, 0, malformedJSON("key %q 后缺少 ':'", key)
-		}
-		i = skipTrivia(c, i+1)
-		valStart := i
-		valEnd, err := scanValue(c, i)
-		if err != nil {
-			return nil, 0, err
-		}
-		if seen[key] {
-			return nil, 0, ambiguousMsg("重复 key %q", key)
-		}
-		seen[key] = true
-		members = append(members, member{key: key, valStart: valStart, valEnd: valEnd})
-		i = skipTrivia(c, valEnd)
-		if i >= len(c) {
-			return nil, 0, malformedJSON("对象未闭合")
-		}
-		switch c[i] {
-		case ',':
-			i++
-		case '}':
-			return members, i + 1, nil
-		default:
-			return nil, 0, malformedJSON("对象中缺少 ',' 或 '}'")
-		}
-	}
-}
-
-func arrayElements(c []byte, i int) ([]model.Span, int, error) {
-	if i >= len(c) || c[i] != '[' {
-		return nil, 0, malformedJSON("应为数组")
-	}
-	i++
-	var elems []model.Span
-	for {
-		i = skipTrivia(c, i)
-		if i >= len(c) {
-			return nil, 0, malformedJSON("数组未闭合")
-		}
-		if c[i] == ']' {
-			return elems, i + 1, nil
-		}
-		start := i
-		end, err := scanValue(c, i)
-		if err != nil {
-			return nil, 0, err
-		}
-		elems = append(elems, model.Span{Start: start, End: end})
-		i = skipTrivia(c, end)
-		if i >= len(c) {
-			return nil, 0, malformedJSON("数组未闭合")
-		}
-		switch c[i] {
-		case ',':
-			i++
-		case ']':
-			return elems, i + 1, nil
-		default:
-			return nil, 0, malformedJSON("数组中缺少 ',' 或 ']'")
-		}
-	}
-}
-
-func malformedJSON(format string, args ...any) *Error {
-	return &Error{Code: CodeAmbiguous, Msg: "文件结构无法解析: " + fmt.Sprintf(format, args...)}
 }

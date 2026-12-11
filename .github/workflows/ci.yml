@@ -18,7 +18,7 @@ jobs:
       - name: go test
         run: go test ./...
       - name: version injection
-        run: make verify GO="go" VERSION=0.0.1.a
+        run: make verify GO="go"
 
   cross:
     runs-on: ubuntu-latest
@@ -39,8 +39,9 @@ jobs:
           set -eu
           os="${TARGET%-*}"
           arch="${TARGET#*-}"
+          version=$(sed -n 's/^VERSION ?= //p' Makefile)
           mkdir -p dist
           CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-            -ldflags "-s -w -X main.version=0.0.1.a" \
+            -ldflags "-s -w -X main.version=$version" \
             -o "dist/facts-$os-$arch" ./cmd/facts
           test -s "dist/facts-$os-$arch"

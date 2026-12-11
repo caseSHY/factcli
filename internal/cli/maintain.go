@@ -68,7 +68,7 @@ func stateLabel(slot model.Slot) string {
 	return string(slot.State)
 }
 
-func runGet(args []string, version string, stdout, stderr io.Writer) int {
+func runGet(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("get")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	positionals, err := parseInterspersed(fs, args, map[string]bool{"json": true})
@@ -82,7 +82,7 @@ func runGet(args []string, version string, stdout, stderr io.Writer) int {
 	if err := config.ValidateKey(key); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
-	root, cfg, err := loadRepo()
+	root, _, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -109,7 +109,7 @@ func runGet(args []string, version string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runList(args []string, version string, stdout, stderr io.Writer) int {
+func runList(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("list")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	filesMode := fs.Bool("files", false, "list managed files")
@@ -120,7 +120,7 @@ func runList(args []string, version string, stdout, stderr io.Writer) int {
 	if len(positionals) != 0 {
 		return fail(stderr, errs.New(errs.EArgs, "list 不接受位置参数"))
 	}
-	_, cfg, err := loadRepo()
+	_, _, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -177,7 +177,7 @@ func buildValue(raw, typ string) (model.Value, error) {
 	return model.Value{}, errs.New(errs.EArgs, "--type 必须是 string / number / boolean")
 }
 
-func runSet(args []string, version string, stdout, stderr io.Writer) int {
+func runSet(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("set")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
@@ -203,13 +203,13 @@ func runSet(args []string, version string, stdout, stderr io.Writer) int {
 	if err := config.ValidateValue(value); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
-	root, cfg, err := loadRepo()
+	_, cfgFile, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	next := cfg.Clone()
 	next.Facts[key] = value
-	changed, diff, err := saveConfig(root, next, *dryRun)
+	changed, diff, err := saveConfig(cfgFile, next, *dryRun)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -223,7 +223,7 @@ func runSet(args []string, version string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runUnset(args []string, version string, stdout, stderr io.Writer) int {
+func runUnset(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("unset")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
@@ -239,7 +239,7 @@ func runUnset(args []string, version string, stdout, stderr io.Writer) int {
 	if err := config.ValidateKey(key); err != nil {
 		return fail(stderr, errs.New(errs.EConfig, "%v", err))
 	}
-	root, cfg, err := loadRepo()
+	_, cfgFile, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -268,7 +268,7 @@ func runUnset(args []string, version string, stdout, stderr io.Writer) int {
 			next.Targets = kept
 		}
 	}
-	changed, diff, err := saveConfig(root, next, *dryRun)
+	changed, diff, err := saveConfig(cfgFile, next, *dryRun)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -369,7 +369,7 @@ func appendMarkerLine(root string, t model.Target, v model.Value) error {
 	return nil
 }
 
-func runAttach(args []string, version string, stdout, stderr io.Writer) int {
+func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("attach")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	fact := fs.String("fact", "", "fact key")
@@ -392,7 +392,7 @@ func runAttach(args []string, version string, stdout, stderr io.Writer) int {
 		return fail(stderr, errs.New(errs.EArgs, "attach 必须给 --fact"))
 	}
 	file := path.Clean(filepath.ToSlash(positionals[0]))
-	root, cfg, err := loadRepo()
+	root, cfgFile, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -443,7 +443,7 @@ func runAttach(args []string, version string, stdout, stderr io.Writer) int {
 		}
 		slot = res.Slots[0]
 	}
-	changed, diff, err := saveConfig(root, next, *dryRun)
+	changed, diff, err := saveConfig(cfgFile, next, *dryRun)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -473,7 +473,7 @@ func runAttach(args []string, version string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runDetach(args []string, version string, stdout, stderr io.Writer) int {
+func runDetach(args []string, cfgPath, version string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("detach")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
@@ -486,7 +486,7 @@ func runDetach(args []string, version string, stdout, stderr io.Writer) int {
 		return fail(stderr, errs.New(errs.EArgs, "detach 需要一个文件参数"))
 	}
 	file := path.Clean(filepath.ToSlash(positionals[0]))
-	root, cfg, err := loadRepo()
+	_, cfgFile, cfg, err := loadRepo(cfgPath)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -501,7 +501,7 @@ func runDetach(args []string, version string, stdout, stderr io.Writer) int {
 		kept = append(kept, t)
 	}
 	next.Targets = kept
-	changed, diff, err := saveConfig(root, next, *dryRun)
+	changed, diff, err := saveConfig(cfgFile, next, *dryRun)
 	if err != nil {
 		return fail(stderr, err)
 	}

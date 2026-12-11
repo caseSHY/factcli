@@ -1,0 +1,9 @@
+// 手写注释：维护命令会按规范形重写配置（注释不保留）
+{
+  version: 1,
+  facts: {
+    'app.version': '2.4.0', // 待更新
+    build.retries: 3,
+  },
+  targets: [],
+}

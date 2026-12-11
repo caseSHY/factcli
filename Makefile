@@ -1,6 +1,6 @@
 # factcli build tasks. Go 1.22+, standard library only.
 
-VERSION ?= 0.0.1.a
+VERSION ?= 0.0.2.a
 GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64

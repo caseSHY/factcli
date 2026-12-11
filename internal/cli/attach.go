@@ -32,7 +32,9 @@ func inferFormat(file string) (string, error) {
 		return model.FormatJSON5, nil
 	}
 	if locate.SupportsMarker(file) {
-		return model.FormatMarker, nil
+		// 0.0.8.a 起文本类文件默认使用更易读的 inline 标记；
+		// 需要旧注释标记时显式 --format marker。
+		return model.FormatInline, nil
 	}
 	return "", errs.New(errs.EFormat, "无法推断 %s 的格式；请给 --format 或 --pattern", file)
 }
@@ -65,8 +67,8 @@ func attachArgError(t model.Target, appendMarker bool) error {
 	default:
 		return errs.New(errs.EArgs, "未知 --format %q", t.Format)
 	}
-	if appendMarker && t.Format != model.FormatMarker {
-		return errs.New(errs.EArgs, "--append 仅适用于 marker 目标")
+	if appendMarker && t.Format != model.FormatMarker && t.Format != model.FormatInline {
+		return errs.New(errs.EArgs, "--append 仅适用于 marker / inline 目标")
 	}
 	return nil
 }
@@ -79,14 +81,19 @@ func attachHint(t model.Target) string {
 	return "检查 --path / --pattern 是否与文件内容匹配"
 }
 
-// appendMarkerLine 在目标文件末尾追加一行 marker（必要时先补换行），原子写回。
-func appendMarkerLine(root string, t model.Target, v model.Value) error {
+// appendTargetLine 在目标文件末尾追加一行标记（marker 或 inline），必要时先补换行，原子写回。
+func appendTargetLine(root string, t model.Target, v model.Value) error {
 	abs := filepath.Join(root, filepath.FromSlash(t.File))
 	content, err := os.ReadFile(abs)
 	if err != nil {
 		return errs.New(errs.EIO, "读取 %s 失败: %v", t.File, err)
 	}
-	line, err := locate.AppendMarkerLine(t.File, t.MarkerName(), v.RawLiteral())
+	var line []byte
+	if t.Format == model.FormatInline {
+		line, err = locate.AppendInlineLine(t.File, t.Fact, v.RawLiteral())
+	} else {
+		line, err = locate.AppendMarkerLine(t.File, t.MarkerName(), v.RawLiteral())
+	}
 	if err != nil {
 		return err
 	}
@@ -109,12 +116,12 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 	fs := newFlagSet("attach")
 	jsonOut := fs.Bool("json", false, "JSON output")
 	fact := fs.String("fact", "", "fact key")
-	formatFlag := fs.String("format", "auto", "json | json5 | marker | pattern | inline | auto")
+	formatFlag := fs.String("format", "auto", "json | json5 | inline | marker | pattern | auto")
 	pathFlag := fs.String("path", "", "JSON path")
 	patternFlag := fs.String("pattern", "", "single-wildcard template")
 	markerFlag := fs.String("marker", "", "marker name")
 	replace := fs.Bool("replace", false, "replace an existing registration")
-	appendMarker := fs.Bool("append", false, "append a marker when missing")
+	appendTarget := fs.Bool("append", false, "append a marker/inline token when missing")
 	afterSync := fs.Bool("sync", false, "repair this slot after registration")
 	dryRun := fs.Bool("dry-run", false, "report without writing")
 	positionals, err := parseInterspersed(fs, args, map[string]bool{"json": true, "replace": true, "append": true, "sync": true, "dry-run": true})
@@ -144,7 +151,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 		}
 	}
 	t := model.Target{Fact: *fact, File: file, Format: format, Path: *pathFlag, Pattern: *patternFlag, Marker: *markerFlag, MarkerSet: *markerFlag != ""}
-	if err := attachArgError(t, *appendMarker); err != nil {
+	if err := attachArgError(t, *appendTarget); err != nil {
 		return fail(stderr, err)
 	}
 	if err := config.ValidateTarget(cfg, t); err != nil {
@@ -173,8 +180,8 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 	}
 	slot := res.Slots[0]
 	// --append：仅在目标缺失时于文末补一行标记，然后重新求值确认。
-	if *appendMarker && !*dryRun && slot.State == model.StateBlocked && slot.Code == errs.BlockMissing {
-		if err := appendMarkerLine(root, t, value); err != nil {
+	if *appendTarget && !*dryRun && slot.State == model.StateBlocked && slot.Code == errs.BlockMissing {
+		if err := appendTargetLine(root, t, value); err != nil {
 			return fail(stderr, err)
 		}
 		if res, err = check.RunTargets(root, cfg, []model.Target{t}, check.Options{}); err != nil {
@@ -211,7 +218,7 @@ func runAttach(args []string, cfgPath, version string, stdout, stderr io.Writer)
 		}
 	}
 	// 显式请求 --append / --sync 后仍未恢复正常，属于命令失败，不能静默返回 0。
-	if (*appendMarker || *afterSync) && !*dryRun && slot.State != model.StateOK {
+	if (*appendTarget || *afterSync) && !*dryRun && slot.State != model.StateOK {
 		return fail(stderr, errs.New(errs.EIO, "%s#%s 追加/同步后仍未恢复正常（%s）",
 			slot.Target.File, slot.Target.Locator(), stateLabel(slot)))
 	}

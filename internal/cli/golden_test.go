@@ -396,7 +396,7 @@ func TestSyncAtomicRollback(t *testing.T) {
 	}
 }
 
-// TestAttachAppendRejectsUnsafeValue 验证 append 前拒绝会破坏 marker 语法的值。
+// TestAttachAppendRejectsUnsafeValue 验证 append 前拒绝会破坏标记语法的值。
 func TestAttachAppendRejectsUnsafeValue(t *testing.T) {
 	work := t.TempDir()
 	writeF := func(rel, data string) {
@@ -405,13 +405,32 @@ func TestAttachAppendRejectsUnsafeValue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// marker 显式模式下，值里的闭合标记会破坏语法，必须在写入前拒绝。
 	writeF("facts.json5", `{version:1, facts:{'app.version': "1[/app.version]2"}, targets:[]}`)
 	writeF("run.sh", "#!/bin/sh\necho hi\n")
-	_, stderr, code := runIn(work, "attach", "run.sh", "--fact", "app.version", "--append")
+	_, stderr, code := runIn(work, "attach", "run.sh", "--fact", "app.version", "--format", "marker", "--append")
 	if code != 2 || !strings.Contains(stderr, "E_CONFIG") {
 		t.Fatalf("不安全值应被拒绝: code=%d stderr=%q", code, stderr)
 	}
 	if got, _ := os.ReadFile(filepath.Join(work, "run.sh")); string(got) != "#!/bin/sh\necho hi\n" {
+		t.Fatalf("失败后目标文件被修改: %q", got)
+	}
+}
+
+// TestAttachAppendInlineRejectsBrace 验证 inline append 拒绝含 '}' 的值。
+func TestAttachAppendInlineRejectsBrace(t *testing.T) {
+	work := t.TempDir()
+	if err := os.WriteFile(filepath.Join(work, "facts.json5"), []byte(`{version:1, facts:{'app.version': "1}2"}, targets:[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "README.md"), []byte("# demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, code := runIn(work, "attach", "README.md", "--fact", "app.version", "--append")
+	if code != 2 || !strings.Contains(stderr, "E_CONFIG") {
+		t.Fatalf("inline 不安全值应被拒绝: code=%d stderr=%q", code, stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(work, "README.md")); string(got) != "# demo\n" {
 		t.Fatalf("失败后目标文件被修改: %q", got)
 	}
 }

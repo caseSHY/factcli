@@ -53,6 +53,25 @@
 ### Notes
 - 本次为经确认的有限解冻（仅新增 inline 定位器）；其余功能仍冻结，未新增命令/状态/配置字段。
 
+## [0.0.8.a] - 2026-12-11
+
+### Changed
+- **inline 成为文本文件的默认标记语法**：`facts attach <file> --fact <key>` 对
+  Markdown/代码/配置等文本文件自动推断 `format: inline`（此前推断 `marker`）；
+  需要旧注释标记时显式 `--format marker`。
+- `attach --append` 默认追加 inline 标记，并按文件注释语法包裹
+  （如 `<!-- {facts.app.version:2.4.0} -->`、`// {facts.app.version:2.4.0}`）；
+  `--format marker --append` 仍生成旧注释标记。
+- README / README.en / 用户手册示例、`examples/basic` 全量迁移到 inline；
+  marker 保留为显式兼容定位器，既有 marker 配置与测试继续有效。
+
+### Added
+- `locate.AppendInlineLine` 与 `attach --append` 的 inline 支持；
+  新增 `TestAttachAppendInlineRejectsBrace`，更新 `attach_append` 黄金用例。
+
+### Notes
+- 本次按用户要求替换“绝大多数标记”；未删除 marker 能力，保证旧仓库无需强制迁移。
+
 ## [Unreleased]
 
 ### Chore

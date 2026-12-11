@@ -210,3 +210,15 @@
 3. 测试：新增 `attach_keeps_comments` 黄金用例、更新 `config_json5_set`（注释保留）、
    `sync_json_test.go` 覆盖写入/blocked/dry-run 三种语义；全部既有用例通过。
 4. 版本 0.0.6.a（仅 x 位变化）；发布后恢复功能冻结。
+
+---
+
+## H. 0.0.8.a 默认标记迁移记录
+
+按用户“用 inline 语法代替绝大多数标记”的要求：
+
+- `inferFormat` 对文本/代码扩展名由 marker 改为 inline；attach --append 默认写
+  注释包裹的 inline 标记（`<!-- {facts.key:value} -->` / `// {facts.key:value}` / `# ...`）。
+- `examples/basic`、README、README.en、USER_GUIDE 示例迁移到 inline；
+  marker 保留为显式 `--format marker` 的兼容定位器，既有 marker 黄金用例保留。
+- 行为变化仅限“自动推断/append 默认值”，命令、状态、退出码、配置字段未变。

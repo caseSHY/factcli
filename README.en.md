@@ -68,7 +68,7 @@ facts describe [--json]
 ```
 
 Locators: JSON/JSON5 structural path (`app.versionName`, `string[api_base].value`),
-comment markers (`<!--[app.version]-->2.4.0<!--[/app.version]-->`), and a single-wildcard
+inline tokens (`{facts.app.version:2.4.0}`), comment markers (`<!--[app.version]-->2.4.0<!--[/app.version]-->`), and a single-wildcard
 pattern (`APP_VERSION=*`). Locations must be unique; missing/ambiguous locations are blocked.
 
 Exit codes: `0` consistent, `1` drift, `2` blocked or configuration/argument/environment error.

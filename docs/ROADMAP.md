@@ -6,6 +6,12 @@
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
 
+## 已完成：0.0.8.a（inline 成为默认文本标记）
+
+- 文本文件 `attach` 自动推断 `inline`；`--append` 默认追加注释包裹的 inline 标记；
+  显式 `--format marker` 保留旧注释标记。
+- README/用户手册/示例迁移到 inline；marker 作为兼容定位器保留。
+
 ## 已完成：0.0.7.a（用户批准的 inline 定位器）
 
 - 新增第 4 种定位器 `inline`：`{facts.<fact-key>:<value>}`，自带事实 key，可在任意文本中使用，

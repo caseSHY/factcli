@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.7.a`（版本策略见下）。
+版本：`0.0.8.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.7.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.8.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -64,9 +64,10 @@ make cross                 # dist/facts-{darwin,linux}-{arm64,amd64}
 # 1. 定义事实
 facts set app.version=2.4.0
 
-# 2. 登记文件位置（自动推断格式，只登记不写目标文件）
+# 2. 登记文件位置（文本文件默认推断 inline；只登记不写目标文件）
 facts attach package.json --fact app.version --path version
 facts attach README.md --fact app.version --append
+# --append 会在 README 末尾追加：<!-- {facts.app.version:2.4.0} -->
 
 # 3. 检查与修复
 facts check
@@ -116,7 +117,7 @@ all consistent
     { fact: 'app.version', file: 'AppScope/app.json5', format: 'json5', path: 'app.versionName' },
     { fact: 'app.apiBase', file: 'entry/src/main/resources/base/element/string.json',
       format: 'json', path: 'string[api_base].value' },
-    { fact: 'app.version', file: 'README.md', format: 'marker' },
+    { fact: 'app.version', file: 'README.md', format: 'inline' },
     { fact: 'app.version', file: 'docs/conf.py', format: 'pattern', pattern: 'version = "*"' },
   ],
 }
@@ -150,7 +151,7 @@ facts get     <key> [--json]
 facts list    [--files] [--json]
 facts set     <key>=<value> [--type string|number|boolean] [--dry-run] [--json]
 facts unset   <key> [--cascade] [--dry-run] [--json]
-facts attach  <file> --fact <key> [--format json|json5|marker|pattern|auto]
+facts attach  <file> --fact <key> [--format json|json5|inline|marker|pattern|auto]
               [--path …] [--pattern …] [--marker …] [--replace] [--append] [--sync]
               [--dry-run] [--json]
 facts detach  <file> [--fact <key>] [--dry-run] [--json]
@@ -162,9 +163,9 @@ facts describe [--json]
 | 方式 | 适用 | 示例 |
 |---|---|---|
 | JSON/JSON5 路径 | `package.json`、`app.json5`、`element/*.json` | `version`、`app.versionName`、`string[api_base].value` |
-| 注释标记 | Markdown、代码、`Dockerfile`、`Makefile` 等 | `<!--[app.version]-->2.4.0<!--[/app.version]-->` |
+| 内联事实标记（默认推荐） | 任意文本（Markdown/代码/配置） | `{facts.app.version:2.4.0}`、`{facts.color.mainColor:#007AFF}` |
+| 注释标记（兼容） | Markdown、代码、`Dockerfile`、`Makefile` 等 | `<!--[app.version]-->2.4.0<!--[/app.version]-->` |
 | 单星通配符 | 无结构、无注释的纯文本 | `APP_VERSION=*`、`Copyright (c) *` |
-| 内联事实标记 | 任意文本（Markdown/代码/配置） | `{facts.app.version:2.4.0}`、`{facts.color.mainColor:#007AFF}` |
 
 一个 Target 只用一种方式；定位必须唯一，歧义即 `blocked`。
 
@@ -193,7 +194,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.7.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.8.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -281,7 +282,7 @@ internal/
   config/           事实文件解析（JSON5）、校验、规范形写回
   json5/            JSON5 引擎：扫描、遍历、归一化（定位与配置共用）
   model/            Fact / Target / Slot / Span / State
-  locate/           json.go · marker.go · pattern.go
+  locate/           json.go · marker.go · pattern.go · inline.go
   check/            统一状态判定与保护清单
   write/            区间拼接 + fsync/rename 原子写
   report/           text / JSON 渲染
@@ -296,7 +297,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.7.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.8.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

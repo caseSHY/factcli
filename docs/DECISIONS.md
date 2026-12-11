@@ -24,6 +24,12 @@
 | 方案 11.6 | 模块路径改为 `github.com/caseSHY/factcli`、Homebrew、Windows 产物 | 工程/发布项，不含功能语义；可在功能冻结状态下后续做（Windows 需要真实文件行为 CI，不只是交叉编译） |
 | 方案 9.3–9.6 | 事务失败注入、字节保留全矩阵、跨平台、性质测试 | 作为后续测试增强项；当前已有黄金字节保留用例、race、fuzz、arch 与基准 |
 
+### 0.0.8.a：用 inline 代替绝大多数 marker（用户需求）
+
+- 文本文件 `attach --format auto` 默认推断 `inline`；`--append` 默认追加注释包裹的 inline 标记。
+- README/用户手册/`examples/basic` 的示例与配置迁移到 inline；marker 保留为显式兼容定位器。
+- 迁移是“默认选择 + 文档/示例”的变化，不删除 marker 能力；旧配置无需修改，测试同时覆盖两条路径。
+
 ## 三、明确不做（与方案 §12 一致）
 
 - 不引入华为 HarmonyOS 式的运行时资源解析、资源表、ID 编译与多语言限定符目录；

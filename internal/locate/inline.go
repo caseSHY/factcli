@@ -2,6 +2,8 @@ package locate
 
 import (
 	"bytes"
+	"path"
+	"strings"
 
 	"facts/internal/errs"
 	"facts/internal/model"
@@ -46,4 +48,25 @@ func (inlineLocator) Locate(content []byte, t model.Target) ([]model.Span, error
 		return nil, missingMsg("未找到内联事实标记")
 	}
 	return spans, nil
+}
+
+// AppendInlineLine 生成一行内联标记文本，供 attach --append 使用。
+//
+// 对已知注释语法的文件用注释包裹标记，避免破坏源码/文档渲染；无法识别扩展名时
+// 退化为裸标记行。JSON/JSON5 文件不能直接追加裸标记，返回 E_FORMAT。
+func AppendInlineLine(file, fact, raw string) ([]byte, error) {
+	ext := strings.ToLower(path.Ext(file))
+	if ext == ".json" || ext == ".json5" || ext == ".jsonc" {
+		return nil, errs.New(errs.EFormat, "inline 标记不能直接追加到 %s；请在字符串值中手写标记", file)
+	}
+	token := "{" + InlinePrefix[1:] + fact + ":" + raw + "}"
+	style, err := markerStyleFor(file)
+	if err != nil {
+		// 无注释表约定的文本文件：直接写裸标记行。
+		return []byte(token), nil
+	}
+	if style.html {
+		return []byte("<!-- " + token + " -->"), nil
+	}
+	return []byte(style.line + " " + token), nil
 }

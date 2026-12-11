@@ -86,6 +86,15 @@ func runSync(args []string, cfgPath, version string, stdout, stderr io.Writer) i
 		if err := applySync(root, res); err != nil {
 			return fail(stderr, err)
 		}
+		// 写入后立即复核：sync 成功返回即代表受管位置已经一致，调用方无需再跑 check。
+		verify, err := check.Run(root, cfg, opts)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if vDrift, vBlocked, _ := func() (int, int, int) { _, d, b := verify.Counts(); return d, b, 0 }(); vDrift > 0 || vBlocked > 0 {
+			return fail(stderr, errs.New(errs.EIO,
+				"写入后复核失败：仍有 %d drift / %d blocked，请人工检查", vDrift, vBlocked))
+		}
 	}
 	if *jsonOut {
 		report.CheckJSON(stdout, version, "sync", res.Slots)

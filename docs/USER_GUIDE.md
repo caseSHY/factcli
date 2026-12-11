@@ -1,6 +1,6 @@
 # factcli 用户手册
 
-适用版本：`0.0.4.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
+适用版本：`0.0.5.a`　|　工具名：`facts`　|　仓库：<https://github.com/caseSHY/factcli>
 
 本手册覆盖 factcli 的全部使用方式：安装、事实文件格式（JSON5）、九个命令、三种定位器、
 判定与退出码、JSON / Hook 输出契约、写作与 Git 保护、Agent 集成、性能与常见问题。
@@ -91,7 +91,7 @@ make vet test               # go vet ./... && go test ./...
 
 ```sh
 CGO_ENABLED=0 go build -trimpath \
-  -ldflags "-s -w -X main.version=0.0.4.a" \
+  -ldflags "-s -w -X main.version=0.0.5.a" \
   -o dist/facts ./cmd/facts
 ```
 
@@ -312,8 +312,10 @@ facts sync [--json] [--paths <p>...] [--fact <k>...] [--dry-run] [--require-clea
 - 同目录临时文件 → `fsync` → `rename` 原子覆盖，保留原权限位。
 - 写入前重算文件哈希；若检查后文件又被修改，放弃写入并报 `E_IO`。
 - 幂等：`sync` 后再 `sync` 写入 0 字节。
+- **写入成功后自动复核**：sync 会对修复后的结果再跑一次判定，确认受管位置已全部一致；
+  复核失败会以 `E_IO` 退出 2，不会输出“看似成功”的结果。因此正常修复后不需要再手动 `facts check`。
 - 退出码取**写入前**的状态：本次修复了 drift → 1；干净 → 0；有 blocked → 2。
-  因此 `check; sync; check` 典型流程是 1 → 1 → 0。
+  因此 `check; sync` 典型流程是 1 → 1（已修复），随后 `check` 为 0。
 
 ### 5.3 `get` — 查看一个事实及其文件状态
 
@@ -436,7 +438,7 @@ facts describe [--json]
 无需事实文件，可在任何目录运行。JSON 输出（Agent 启动时一次性获取能力）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.4.a",
+{"schema":1,"tool":"facts","version":"0.0.5.a",
  "commands":[
   {"name":"check","writes":false},{"name":"sync","writes":true},
   {"name":"get","writes":false},{"name":"list","writes":false},
@@ -589,7 +591,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 `check` / `sync`：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.4.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.5.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -607,7 +609,7 @@ Markdown 渲染后标记不可见，这是用注释包裹的原因。
 ### 8.2 维护命令信封
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.4.a","command":"attach","ok":true,
+{"schema":1,"tool":"facts","version":"0.0.5.a","command":"attach","ok":true,
  "changed":true,"slot":{"id":"README.md#app.version","fact":"app.version","state":"ok"}}
 ```
 
@@ -833,7 +835,7 @@ make race fuzz        # 竞态检测 + 模糊测试
 
 ## 15. 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.4.a`）。发布后**只允许修改 `x` 位的数字**：
+版本号形如 `0.0.x.a`（当前 `0.0.5.a`）。发布后**只允许修改 `x` 位的数字**：
 每次只增大 x 位（例如 `0.0.1.a` → `0.0.2.a`），a 位保持不变。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

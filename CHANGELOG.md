@@ -2,6 +2,24 @@
 
 本文件按时间倒序记录对外可见变化。版本号格式 `0.0.x.a`，发布后只允许修改 `x` 位。
 
+## [0.0.5.a] - 2026-12-11
+
+### Fixed
+- `--paths` 改为规范化相对路径 + 路径段边界匹配：`--paths app` 不再误命中
+  `application.json`/`application/`；覆盖 `/`、`./`、重复分隔符与文件/目录两种前缀。
+- `sync` 写入后自动复核：修复完成后立即重新判定受管位置，复核失败以 `E_IO` 退出 2，
+  不再输出“看似成功”的结果；正常修复流程无需再手动 `checks`。
+
+### Docs
+- 新增 [docs/DECISIONS.md](docs/DECISIONS.md)：对《factcli 完整改进方案》及用户意见建议
+  的逐条处置（已实施 / 待批准 / 明确不做）。
+- 用户手册补充 sync 自动复核语义；README 快速开始说明无需再 check。
+- Makefile `facts-sync` 接受“有 drift 已写入”的退出码 1。
+
+### Engineering
+- 新增 `--paths` 单元测试与黄金用例 `paths_segment`；全部既有测试/黄金用例保持通过。
+- 无新命令/标志/状态/定位器；功能冻结策略未变。
+
 ## [Unreleased]
 
 ### Chore

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"facts/internal/errs"
+	"github.com/caseSHY/factcli/internal/errs"
 )
 
 // Lock 是事实文件的进程级排他锁。

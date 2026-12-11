@@ -40,7 +40,7 @@ jobs:
       - name: go test -race
         run: go test -race ./...
 
-  # 模糊测试冒烟：确保 JSON5 扫描器/归一化器与定位器不会 panic。
+  # 模糊测试冒烟：确保 JSON5 扫描器/归一化器、定位器与配置解析不会 panic。
   fuzz:
     runs-on: ubuntu-latest
     steps:
@@ -51,7 +51,22 @@ jobs:
       - name: fuzz json5
         run: go test -run '^$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5
       - name: fuzz locate
-        run: go test -run '^$' -fuzz=FuzzLocateMarker -fuzztime=10s ./internal/locate
+        run: go test -run '^$' -fuzz=FuzzLocateInline -fuzztime=10s ./internal/locate
+      - name: fuzz config
+        run: go test -run '^$' -fuzz=FuzzParseConfig -fuzztime=10s ./internal/config
+
+  # macOS 真实运行 smoke：避免只交叉编译、未验证 darwin 运行时行为。
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: go test (macOS)
+        run: go test ./...
+      - name: verify (macOS)
+        run: make verify GO="go"
 
   # 四平台交叉编译矩阵。
   cross:

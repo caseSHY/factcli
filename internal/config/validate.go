@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"facts/internal/locate"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 var (

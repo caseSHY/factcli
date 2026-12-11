@@ -2,56 +2,48 @@
 
 本文件按时间倒序记录对外可见变化。版本号格式 `0.0.x.a`，发布后只允许修改 `x` 位。
 
-## [0.0.5.a] - 2026-12-11
-
-### Fixed
-- `--paths` 改为规范化相对路径 + 路径段边界匹配：`--paths app` 不再误命中
-  `application.json`/`application/`；覆盖 `/`、`./`、重复分隔符与文件/目录两种前缀。
-- `sync` 写入后自动复核：修复完成后立即重新判定受管位置，复核失败以 `E_IO` 退出 2，
-  不再输出“看似成功”的结果；正常修复流程无需再手动 `checks`。
-
-### Docs
-- 新增 [docs/DECISIONS.md](docs/DECISIONS.md)：对《factcli 完整改进方案》及用户意见建议
-  的逐条处置（已实施 / 待批准 / 明确不做）。
-- 用户手册补充 sync 自动复核语义；README 快速开始说明无需再 check。
-- Makefile `facts-sync` 接受“有 drift 已写入”的退出码 1。
-
-### Engineering
-- 新增 `--paths` 单元测试与黄金用例 `paths_segment`；全部既有测试/黄金用例保持通过。
-- 无新命令/标志/状态/定位器；功能冻结策略未变。
-
-## [0.0.6.a] - 2026-12-11
+## [0.0.10.a] - 2026-12-12
 
 ### Added
-- **事实文件维护保留注释**（解冻实施）：`set` / `unset` / `attach` / `detach`
-  重写事实文件时保留文件头注释、facts/targets 条目正上方连续注释、行尾注释与文件尾注释；
-  仍按规范形排序/缩进，无法归属的游离注释不保证保留。
-- **sync JSON 三阶段语义**（解冻实施）：`sync --json` 增加 `before` / `written` / `after`；
-  `ok` 定义为命令成功完成（无 blocked 且写入后复核通过；dry-run 允许 drift）；
-  `summary` 保留写入前统计以兼容旧消费方；退出码仍反映写入前状态。
-- 新增黄金用例 `attach_keeps_comments`，更新 `config_json5_set`（注释保留）、
-  新增 `sync_json_test.go`（写入/blocked/dry-run 三种语义）。
+- **Schema/覆盖率门禁**：新增零依赖最小 JSON Schema 校验测试（校验根/示例事实文件 +
+  典型非法配置）；schema 补齐 pattern 单星/长度、inline encode 约束；
+  `make cover-check`（internal 总覆盖率 ≥75%）纳入 `make verify`/CI。
+- **失败注入与崩溃边界**：write 层增加文件系统操作钩子，
+  覆盖 create/write/fsync/rename/rollback 失败；回滚失败汇总残余文件并继续尽力恢复；
+  文档明确“进程崩溃/断电不承诺自动恢复”。
+- **macOS 运行 smoke**：CI 增加 macos-latest 的 `go test ./...` + `make verify`；
+  修复 fuzz 目标旧名称，新增配置解析 fuzz。
+- **事实文件外部编辑保护**：SaveFile 校验读取时哈希，检测到外部编辑后拒绝覆盖（`E_IO`）。
+- **每命令 `--help`**：输出命令级完整参数说明，而不是只给全局帮助。
+- **go install**：模块路径改为 `github.com/caseSHY/factcli`，
+  `go install github.com/caseSHY/factcli/cmd/facts@latest` 可用。
 
 ### Changed
-- 事实文件注释不再因维护命令丢失（此前会按规范形重写并删除注释）。
+- 模块路径变更（breaking for library importers）：`module facts` → `github.com/caseSHY/factcli`。
+- 100 文件/100 事实多格式示例与隔离性测试、`make example-large-check` 一并发布。
+
+### Docs
+- 安装文档增加 Go install；补 Schema/覆盖率/失败注入/崩溃边界说明；
+  DECISIONS/ROADMAP/TODO 更新。
+
+## [0.0.9.a] - 2026-12-11
+
+### BREAKING
+- **移除 marker 旧格式**：删除 `marker` 定位器、`targets[].marker` 字段、`--marker` 参数
+  与 marker 相关文档/测试。含 `format: "marker"` 或 `marker` 字段的旧配置现在直接
+  `E_CONFIG`，不做兼容回退；请迁移为 inline（推荐）、json/json5 或 pattern。
+- `attach --append` 仅支持 inline；不再生成 `<!--[name]-->...<!--[/name]-->` 旧标记。
+- 测试夹具中的 marker 用例已迁移为 inline（`check_ambiguous_inline`、`check_missing`、
+  `get_drift`、`list_files`、`detach_keeps_file`、`unset_cascade`、`attach_keeps_comments`），
+  删除冗余 `sync_marker_multi`。
+
+### Changed
+- `describe --json` 的 `formats` 现为 `json/json5/pattern/inline`；JSON Schema 同步删除 marker 字段。
+- README / README.en / 用户手册 / 架构文档移除 marker 说明；用户手册增加 0.0.9.a 迁移说明。
 
 ### Notes
-- 本次为经确认的有限解冻（仅上述两项）；发布后恢复功能冻结，不改动命令/标志/状态/定位器。
+- 依项目兼容性策略执行破坏性升级；0.0.8.a 的“inline 默认 + marker 兼容”过渡结束。
 
-## [0.0.7.a] - 2026-12-11
-
-### Added
-- **新定位器 `inline`**（用户批准解冻，参考华为 HarmonyOS element 资源的命名引用思路）：
-  语法 `{facts.<fact-key>:<value>}`，自带事实 key，可在任意文本文件（Markdown/代码/配置）中使用，
-  不要求位于注释；同一 fact 可出现多次并共享 Slot；只替换冒号后、`}` 前的值区间。
-- 规则：值两侧空白先 TrimSpace 再比较、写回保留空白；只支持 `encode: raw`；
-  事实值不得含 `}`/换行；缺 `}` 或值跨行 → `blocked: ambiguous`；locator 显示 `inline:<key>`。
-- `facts attach <file> --fact <key> --format inline`；`describe --json` 的 `formats` 增加 `inline`；
-  JSON Schema 同步更新。
-- 新增 locate/config/check 单元测试与黄金用例 `sync_inline`、`attach_inline`。
-
-### Notes
-- 本次为经确认的有限解冻（仅新增 inline 定位器）；其余功能仍冻结，未新增命令/状态/配置字段。
 
 ## [0.0.8.a] - 2026-12-11
 
@@ -72,38 +64,56 @@
 ### Notes
 - 本次按用户要求替换“绝大多数标记”；未删除 marker 能力，保证旧仓库无需强制迁移。
 
-## [0.0.9.a] - 2026-12-11
+## [0.0.7.a] - 2026-12-11
 
-### BREAKING
-- **移除 marker 旧格式**：删除 `marker` 定位器、`targets[].marker` 字段、`--marker` 参数
-  与 marker 相关文档/测试。含 `format: "marker"` 或 `marker` 字段的旧配置现在直接
-  `E_CONFIG`，不做兼容回退；请迁移为 inline（推荐）、json/json5 或 pattern。
-- `attach --append` 仅支持 inline；不再生成 `<!--[name]-->...<!--[/name]-->` 旧标记。
-- 测试夹具中的 marker 用例已迁移为 inline（`check_ambiguous_inline`、`check_missing`、
-  `get_drift`、`list_files`、`detach_keeps_file`、`unset_cascade`、`attach_keeps_comments`），
-  删除冗余 `sync_marker_multi`。
-
-### Changed
-- `describe --json` 的 `formats` 现为 `json/json5/pattern/inline`；JSON Schema 同步删除 marker 字段。
-- README / README.en / 用户手册 / 架构文档移除 marker 说明；用户手册增加 0.0.9.a 迁移说明。
+### Added
+- **新定位器 `inline`**（用户批准解冻，参考华为 HarmonyOS element 资源的命名引用思路）：
+  语法 `{facts.<fact-key>:<value>}`，自带事实 key，可在任意文本文件（Markdown/代码/配置）中使用，
+  不要求位于注释；同一 fact 可出现多次并共享 Slot；只替换冒号后、`}` 前的值区间。
+- 规则：值两侧空白先 TrimSpace 再比较、写回保留空白；只支持 `encode: raw`；
+  事实值不得含 `}`/换行；缺 `}` 或值跨行 → `blocked: ambiguous`；locator 显示 `inline:<key>`。
+- `facts attach <file> --fact <key> --format inline`；`describe --json` 的 `formats` 增加 `inline`；
+  JSON Schema 同步更新。
+- 新增 locate/config/check 单元测试与黄金用例 `sync_inline`、`attach_inline`。
 
 ### Notes
-- 依项目兼容性策略执行破坏性升级；0.0.8.a 的“inline 默认 + marker 兼容”过渡结束。
+- 本次为经确认的有限解冻（仅新增 inline 定位器）；其余功能仍冻结，未新增命令/状态/配置字段。
 
-## [Unreleased]
+## [0.0.6.a] - 2026-12-11
 
-### Examples / Tests
-- 新增 `examples/large-multiformat`：仿开源 monorepo 的 100 个独立受管文件、100 个事实，
-  覆盖 JSON(15)/JSON5(15)/inline(40)/pattern(30)，每个文件插入无关内容与伪标记干扰项
-  （含约 20 KB padding、未登记 fact 的伪标记）。
-- 新增 `internal/cli/example_large_test.go`：断言 100 个 Slot 全一致、文件数=100，
-  并对目录做哈希快照验证无 drift 时 `sync` 零字节写入（无关内容不被改写）。
-- Makefile 新增 `make example-large-check`；新增 `examples/README.md` 索引。
+### Added
+- **事实文件维护保留注释**（解冻实施）：`set` / `unset` / `attach` / `detach`
+  重写事实文件时保留文件头注释、facts/targets 条目正上方连续注释、行尾注释与文件尾注释；
+  仍按规范形排序/缩进，无法归属的游离注释不保证保留。
+- **sync JSON 三阶段语义**（解冻实施）：`sync --json` 增加 `before` / `written` / `after`；
+  `ok` 定义为命令成功完成（无 blocked 且写入后复核通过；dry-run 允许 drift）；
+  `summary` 保留写入前统计以兼容旧消费方；退出码仍反映写入前状态。
+- 新增黄金用例 `attach_keeps_comments`，更新 `config_json5_set`（注释保留）、
+  新增 `sync_json_test.go`（写入/blocked/dry-run 三种语义）。
 
-### Chore
-- 仓库自身开始使用 factcli 管理文档事实：根目录 `facts.json5` 的 `project.version`
-  是版本权威源，`facts sync` 写入 `internal/version/version.go` 与 README/用户手册中的受管位置；
-  `make facts-check`/`make verify` 在本地与 CI 校验一致性。无功能/行为变化。
+### Changed
+- 事实文件注释不再因维护命令丢失（此前会按规范形重写并删除注释）。
+
+### Notes
+- 本次为经确认的有限解冻（仅上述两项）；发布后恢复功能冻结，不改动命令/标志/状态/定位器。
+
+## [0.0.5.a] - 2026-12-11
+
+### Fixed
+- `--paths` 改为规范化相对路径 + 路径段边界匹配：`--paths app` 不再误命中
+  `application.json`/`application/`；覆盖 `/`、`./`、重复分隔符与文件/目录两种前缀。
+- `sync` 写入后自动复核：修复完成后立即重新判定受管位置，复核失败以 `E_IO` 退出 2，
+  不再输出“看似成功”的结果；正常修复流程无需再手动 `checks`。
+
+### Docs
+- 新增 [docs/DECISIONS.md](docs/DECISIONS.md)：对《factcli 完整改进方案》及用户意见建议
+  的逐条处置（已实施 / 待批准 / 明确不做）。
+- 用户手册补充 sync 自动复核语义；README 快速开始说明无需再 check。
+- Makefile `facts-sync` 接受“有 drift 已写入”的退出码 1。
+
+### Engineering
+- 新增 `--paths` 单元测试与黄金用例 `paths_segment`；全部既有测试/黄金用例保持通过。
+- 无新命令/标志/状态/定位器；功能冻结策略未变。
 
 ## [0.0.4.a] - 2026-12-11
 

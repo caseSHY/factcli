@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"facts/internal/write"
+	"github.com/caseSHY/factcli/internal/write"
 )
 
 // TestCommitAllRollback 验证两阶段提交在 rename 失败时回滚已提交文件。

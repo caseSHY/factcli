@@ -27,25 +27,37 @@
           "file": { "type": "string", "minLength": 1 },
           "format": { "enum": ["json", "json5", "pattern", "inline"] },
           "path": { "type": "string" },
-          "pattern": { "type": "string" },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^*]*\\*[^*]*$"
+          },
           "encode": { "enum": ["json", "raw"] }
         },
         "allOf": [
           {
-            "if": { "properties": { "format": { "enum": ["json", "json5"] } } },
-            "then": { "required": ["path"] }
+            "if": { "properties": { "format": { "enum": ["json", "json5"] } }, "required": ["format"] },
+            "then": {
+              "required": ["path"],
+              "not": { "required": ["pattern"] }
+            }
           },
           {
-            "if": { "properties": { "format": { "const": "pattern" } } },
-            "then": { "required": ["pattern"] }
+            "if": { "properties": { "format": { "const": "pattern" } }, "required": ["format"] },
+            "then": {
+              "required": ["pattern"],
+              "not": { "required": ["path"] }
+            }
           },
           {
-            "if": { "properties": { "format": { "const": "inline" } } },
+            "if": { "properties": { "format": { "const": "inline" } }, "required": ["format"] },
             "then": {
               "not": { "anyOf": [
                 { "required": ["path"] },
                 { "required": ["pattern"] }
-              ] }
+              ] },
+              "properties": { "encode": { "const": "raw" } }
             }
           }
         ]

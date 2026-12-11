@@ -15,13 +15,13 @@
 > 九个命令的每个参数、定位器语法、判定与退出码、JSON / Hook 契约、Agent 集成、FAQ。
 
 - **零格式损失**：不重新序列化目标文件。注释、缩进、key 顺序、引号风格、BOM、CRLF 原样保留。
-- **安全写入**：`sync` 采用两阶段提交（全部临时文件就绪后统一 rename，失败回滚），
-  受管路径不得是 `.git/` 等版本库元数据。
+- **安全写入**：`sync` 采用两阶段提交（全部临时文件就绪后统一 rename，失败回滚；
+  **不承诺进程崩溃/断电后的自动恢复**），受管路径不得是 `.git/` 等版本库元数据。
 - **判定可枚举**：每个位置只会是 `ok` / `drift` / `blocked`，对应退出码 `0` / `1` / `2`。
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.9.a`（版本策略见下）。
+版本：`0.0.10.a`（版本策略见下）。
 
 ---
 
@@ -30,12 +30,18 @@
 预编译产物见 [GitHub Releases](https://github.com/caseSHY/factcli/releases)，命名 `facts-<os>-<arch>`，
 附 `SHA256SUMS`。
 
+Go 安装（需要 Go 1.22+）：
+
+```sh
+go install github.com/caseSHY/factcli/cmd/facts@latest
+```
+
 从源码构建：
 
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.9.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.10.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -193,7 +199,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.9.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.10.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -265,7 +271,8 @@ check 逐文件处理并及时释放文件内容（空间上界 O(最大文件 +
 架构、依赖方向与复杂度边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 - 版本号唯一来源 `internal/version/version.go`；Makefile、测试、CI、release 均从它或 tag 派生。
-- CI：Go 1.22 + stable 双版本 vet/test、`-race`、JSON5/定位器 fuzz、四平台交叉编译；
+- CI：Go 1.22 + stable 双版本 vet/test、`-race`、JSON5/定位器/配置解析 fuzz、
+  覆盖率 ≥75% 门禁、Schema 一致性、四平台交叉编译、macOS 运行 smoke；
   release 工作流校验 tag 与版本源一致后构建并上传产物。
 - 工程文档：[CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) ·
   [SECURITY.md](SECURITY.md) · [JSON Schema](schema/facts.schema.json) ·
@@ -295,7 +302,7 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.9.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.10.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；

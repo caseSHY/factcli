@@ -8,4 +8,4 @@ package version
 
 // Version 是构建时版本源：权威事实来自仓库根 facts.json5 的 project.version，
 // 由 facts sync 写入本常量；发布构建仍可用 -X main.version 覆盖。
-const Version = "0.0.9.a"
+const Version = "0.0.10.a"

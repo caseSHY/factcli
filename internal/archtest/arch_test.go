@@ -22,23 +22,23 @@ import (
 )
 
 // modulePrefix 是 go.mod 中的模块路径。
-const modulePrefix = "facts"
+const modulePrefix = "github.com/caseSHY/factcli"
 
 // allowed 定义每个内部包允许依赖的内部包集合（nil 表示不允许任何内部依赖）。
 var allowed = map[string]map[string]bool{
-	"facts/internal/model":   nil,
-	"facts/internal/errs":    nil,
-	"facts/internal/version": nil,
-	"facts/internal/json5":   nil,
-	"facts/internal/write":   nil,
-	"facts/internal/vcs":     nil,
-	"facts/internal/locate":  set("facts/internal/errs", "facts/internal/json5", "facts/internal/model"),
-	"facts/internal/report":  set("facts/internal/errs", "facts/internal/model"),
-	"facts/internal/config":  set("facts/internal/errs", "facts/internal/json5", "facts/internal/locate", "facts/internal/model", "facts/internal/write"),
-	"facts/internal/check":   set("facts/internal/config", "facts/internal/errs", "facts/internal/locate", "facts/internal/model", "facts/internal/vcs"),
-	"facts/internal/cli": set("facts/internal/check", "facts/internal/config", "facts/internal/errs",
-		"facts/internal/locate", "facts/internal/model", "facts/internal/report", "facts/internal/vcs", "facts/internal/write"),
-	"facts/internal/archtest": nil,
+	"github.com/caseSHY/factcli/internal/model":   nil,
+	"github.com/caseSHY/factcli/internal/errs":    nil,
+	"github.com/caseSHY/factcli/internal/version": nil,
+	"github.com/caseSHY/factcli/internal/json5":   nil,
+	"github.com/caseSHY/factcli/internal/write":   nil,
+	"github.com/caseSHY/factcli/internal/vcs":     nil,
+	"github.com/caseSHY/factcli/internal/locate":  set("github.com/caseSHY/factcli/internal/errs", "github.com/caseSHY/factcli/internal/json5", "github.com/caseSHY/factcli/internal/model"),
+	"github.com/caseSHY/factcli/internal/report":  set("github.com/caseSHY/factcli/internal/errs", "github.com/caseSHY/factcli/internal/model"),
+	"github.com/caseSHY/factcli/internal/config":  set("github.com/caseSHY/factcli/internal/errs", "github.com/caseSHY/factcli/internal/json5", "github.com/caseSHY/factcli/internal/locate", "github.com/caseSHY/factcli/internal/model", "github.com/caseSHY/factcli/internal/write"),
+	"github.com/caseSHY/factcli/internal/check":   set("github.com/caseSHY/factcli/internal/config", "github.com/caseSHY/factcli/internal/errs", "github.com/caseSHY/factcli/internal/locate", "github.com/caseSHY/factcli/internal/model", "github.com/caseSHY/factcli/internal/vcs"),
+	"github.com/caseSHY/factcli/internal/cli": set("github.com/caseSHY/factcli/internal/check", "github.com/caseSHY/factcli/internal/config", "github.com/caseSHY/factcli/internal/errs",
+		"github.com/caseSHY/factcli/internal/locate", "github.com/caseSHY/factcli/internal/model", "github.com/caseSHY/factcli/internal/report", "github.com/caseSHY/factcli/internal/vcs", "github.com/caseSHY/factcli/internal/write"),
+	"github.com/caseSHY/factcli/internal/archtest": nil,
 }
 
 func set(items ...string) map[string]bool {
@@ -84,7 +84,7 @@ func TestDependencyDirection(t *testing.T) {
 // TestNoReverseDependency 校验实现包不会反向依赖 cli 或命令入口。
 func TestNoReverseDependency(t *testing.T) {
 	root := filepath.Join("..", "..")
-	forbidden := []string{"facts/internal/cli", "facts/cmd/facts"}
+	forbidden := []string{"github.com/caseSHY/factcli/internal/cli", "github.com/caseSHY/factcli/cmd/facts"}
 	err := filepath.Walk(filepath.Join(root, "internal"), func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err

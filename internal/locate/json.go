@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"facts/internal/errs"
-	"facts/internal/json5"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/json5"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // --- 路径语法：a.b.c、arr[name]、arr[k=v]、arr[#2] ---

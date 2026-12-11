@@ -2,8 +2,8 @@
 package cli
 
 import (
-	"facts/internal/config"
-	"facts/internal/errs"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/errs"
 	"os"
 	"path/filepath"
 	"time"

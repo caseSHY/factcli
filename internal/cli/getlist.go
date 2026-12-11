@@ -2,10 +2,10 @@
 package cli
 
 import (
-	"facts/internal/check"
-	"facts/internal/config"
-	"facts/internal/errs"
-	"facts/internal/report"
+	"github.com/caseSHY/factcli/internal/check"
+	"github.com/caseSHY/factcli/internal/config"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/report"
 	"io"
 	"sort"
 )

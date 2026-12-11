@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // slotCount 渲染槽位数量短语（处理单复数）。

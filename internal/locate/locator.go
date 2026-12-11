@@ -8,8 +8,8 @@ package locate
 import (
 	"fmt"
 
-	"facts/internal/errs"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // Locator 返回某个目标在 content 中的取值字节区间。

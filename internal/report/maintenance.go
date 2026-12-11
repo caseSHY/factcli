@@ -3,7 +3,7 @@ package report
 
 import (
 	"encoding/json"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/model"
 	"io"
 )
 

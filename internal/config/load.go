@@ -6,6 +6,7 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,9 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"facts/internal/errs"
-	"facts/internal/json5"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/json5"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // CandidateNames 是可识别的事实文件名，按发现优先级排列。
@@ -35,6 +36,9 @@ type Config struct {
 
 	// comments 是从原文件提取、供规范形重写时重新附着的注释集合。
 	comments *commentSet
+	// sourceHash / hasSource 记录读取时的文件哈希，供 SaveFile 检测外部编辑竞态。
+	sourceHash [32]byte
+	hasSource  bool
 }
 
 // Clone 返回深拷贝，供维护命令在“读-改-写”时避免污染原配置。
@@ -43,6 +47,7 @@ func (c *Config) Clone() *Config {
 	cp := &Config{
 		Version: c.Version, Facts: make(map[string]model.Value, len(c.Facts)),
 		Targets: append([]model.Target(nil), c.Targets...), comments: c.comments,
+		sourceHash: c.sourceHash, hasSource: c.hasSource,
 	}
 	for k, v := range c.Facts {
 		cp.Facts[k] = v
@@ -175,6 +180,9 @@ func Parse(data []byte) (*Config, error) {
 	}
 	// 提取可附着注释，后续维护命令重写配置时保留人工说明。
 	c.comments = extractComments(data, c)
+	// 记录源文件哈希：维护命令写回前复核，避免覆盖“读取后被外部编辑”的配置。
+	c.sourceHash = sha256.Sum256(data)
+	c.hasSource = true
 	return c, nil
 }
 

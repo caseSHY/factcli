@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"facts/internal/errs"
-	"facts/internal/locate"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/locate"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 func raw(content string, spans []model.Span) []string {

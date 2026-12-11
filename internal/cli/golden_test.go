@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"facts/internal/cli"
-	buildversion "facts/internal/version"
+	"github.com/caseSHY/factcli/internal/cli"
+	buildversion "github.com/caseSHY/factcli/internal/version"
 )
 
 var testVersion = buildversion.Version
@@ -348,8 +348,16 @@ func TestHelpAndVersion(t *testing.T) {
 		t.Fatalf("--help: code=%d out=%q", code, out)
 	}
 	out, _, code = runIn(".", "check", "--help")
-	if code != 0 || !strings.Contains(out, "命令:") {
+	if code != 0 || !strings.Contains(out, "facts check") || !strings.Contains(out, "--hook") || !strings.Contains(out, "--paths") {
 		t.Fatalf("check --help: code=%d out=%q", code, out)
+	}
+	out, _, code = runIn(".", "attach", "--help")
+	if code != 0 || !strings.Contains(out, "--format") || !strings.Contains(out, "--append") || !strings.Contains(out, "inline") {
+		t.Fatalf("attach --help: code=%d out=%q", code, out)
+	}
+	out, _, code = runIn(".", "set", "--help")
+	if code != 0 || !strings.Contains(out, "--type") || !strings.Contains(out, "--dry-run") {
+		t.Fatalf("set --help: code=%d out=%q", code, out)
 	}
 	out, _, code = runIn(".", "--version")
 	if code != 0 || !strings.Contains(out, buildversion.Version) {

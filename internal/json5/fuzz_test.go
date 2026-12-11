@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"facts/internal/json5"
+	"github.com/caseSHY/factcli/internal/json5"
 )
 
 // FuzzNormalize 验证 JSON5 归一化器面对任意输入不会 panic，

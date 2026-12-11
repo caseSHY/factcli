@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"strings"
 
-	"facts/internal/errs"
-	"facts/internal/model"
+	"github.com/caseSHY/factcli/internal/errs"
+	"github.com/caseSHY/factcli/internal/model"
 )
 
 // MaxPatternFileBytes 是 pattern 定位器接受的最大文件大小（1 MiB）。

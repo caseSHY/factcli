@@ -6,7 +6,7 @@ GO      ?= go
 LDFLAGS := -s -w -X main.version=$(VERSION)
 TARGETS := darwin-arm64 darwin-amd64 linux-amd64 linux-arm64
 
-.PHONY: all build vet test race fuzz cover bench arch facts-check facts-sync example-large-check cross verify version clean
+.PHONY: all build vet test race fuzz cover cover-check schema-check bench arch facts-check facts-sync example-large-check cross verify version clean
 
 all: vet test build
 
@@ -28,7 +28,8 @@ race:
 # 模糊测试冒烟（各 10 秒）。
 fuzz:
 	$(GO) test -run '^$$' -fuzz=FuzzNormalize -fuzztime=10s ./internal/json5
-	$(GO) test -run '^$$' -fuzz=FuzzLocateMarker -fuzztime=10s ./internal/locate
+	$(GO) test -run '^$$' -fuzz=FuzzLocateInline -fuzztime=10s ./internal/locate
+	$(GO) test -run '^$$' -fuzz=FuzzParseConfig -fuzztime=10s ./internal/config
 
 # 复杂度基线（不做硬性阈值，避免 CI 抖动）。
 bench:
@@ -38,10 +39,22 @@ bench:
 arch:
 	$(GO) test ./internal/archtest
 
-# 覆盖率报告。
+# 覆盖率报告（只统计 internal 核心包，避免 cmd/examples 0% 稀释）。
 cover:
-	$(GO) test -coverprofile=coverage.out ./...
+	$(GO) test -coverpkg=./internal/... -coverprofile=coverage.out ./internal/...
 	$(GO) tool cover -func=coverage.out | tail -1
+
+# 覆盖率门禁：核心 internal 包总覆盖率不得低于 75%。
+cover-check:
+	$(GO) test -count=1 -coverpkg=./internal/... -coverprofile=coverage.out ./internal/...
+	@total=$$(go tool cover -func=coverage.out | awk '/^total:/ {gsub(/%/,"",$$NF); print $$NF}'); \
+		awk -v t="$$total" 'BEGIN { if (t+0 < 75.0) exit 1 }' || { \
+			echo "覆盖率不足 75%: $$total%"; exit 1; }; \
+		echo "internal coverage: $$total% (threshold 75%)"
+
+# Schema 与真实示例一致性核查（同时由 go test 自动执行）。
+schema-check:
+	$(GO) test -count=1 ./internal/config -run TestSchemaMatchesExamples
 
 # 四平台交叉编译（CGO_ENABLED=0 静态单文件）。
 cross:
@@ -66,8 +79,8 @@ facts-sync: build
 example-large-check: build
 	cd examples/large-multiformat && ../../dist/facts check
 
-# 校验 describe 版本与注入版本一致，并检查仓库文档事实。
-verify: build
+# 校验 describe 版本与注入版本一致，并检查仓库文档事实、覆盖率门禁。
+verify: build cover-check
 	./dist/facts check
 	@./dist/facts describe --json | grep -q "\"version\":\"$(VERSION)\"" \
 		|| { echo "版本注入不一致（期望 $(VERSION)）"; exit 1; }

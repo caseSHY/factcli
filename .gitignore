@@ -11,3 +11,5 @@ coverage.*
 .DS_Store
 .idea/
 .vscode/
+
+coverage.out

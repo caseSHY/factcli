@@ -58,8 +58,8 @@ func TestSyncJSONSemantics(t *testing.T) {
 // TestSyncJSONBlocked 核查 blocked 时 sync 不写入且 ok=false。
 func TestSyncJSONBlocked(t *testing.T) {
 	work := t.TempDir()
-	writeJSONFixture(t, work, "facts.json", `{"version":1,"facts":{"v":"1"},"targets":[{"fact":"v","file":"README.md","format":"marker"}]}`)
-	writeJSONFixture(t, work, "README.md", "# no marker\n")
+	writeJSONFixture(t, work, "facts.json", `{"version":1,"facts":{"v":"1"},"targets":[{"fact":"v","file":"README.md","format":"inline"}]}`)
+	writeJSONFixture(t, work, "README.md", "# no inline token\n")
 	out := runJSON(t, work, "sync", "--json")
 	if out["ok"] != false {
 		t.Fatalf("blocked 时 ok 应为 false: %v", out["ok"])

@@ -36,7 +36,7 @@ const usageText = `facts —— 确定性事实同步 CLI
   set     <key>=<value> [--type string|number|boolean] [--dry-run] [--json]
   unset   <key> [--cascade] [--dry-run] [--json]
   attach  <file> --fact <key> [--format ...] [--path ...] [--pattern ...]
-                  [--marker ...] [--replace] [--append] [--sync] [--dry-run] [--json]
+                  [--replace] [--append] [--sync] [--dry-run] [--json]
   detach  <file> [--fact <key>] [--dry-run] [--json]
   describe [--json]
 

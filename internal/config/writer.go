@@ -137,10 +137,6 @@ func targetJSON(t model.Target) string {
 	if t.Pattern != "" {
 		b.WriteString(", \"pattern\": " + quote(t.Pattern))
 	}
-	// 可选字段在“有值”或“曾显式设置”时输出，避免丢掉用户的显式选择。
-	if t.Marker != "" || t.MarkerSet {
-		b.WriteString(", \"marker\": " + quote(t.MarkerName()))
-	}
 	if t.Encode != "" || t.EncodeSet {
 		b.WriteString(", \"encode\": " + quote(t.EncodeKind()))
 	}

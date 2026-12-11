@@ -49,7 +49,7 @@ func TestParseRejects(t *testing.T) {
 		"abs path":          `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"/tmp/f","format":"json","path":"x"}]}`,
 		"bad path":          `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"json","path":"a["}]}`,
 		"bad format":        `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"yaml","path":"x"}]}`,
-		"marker bad name":   `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"marker","marker":"a]b"}]}`,
+		"old marker field":  `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","marker":"a"}]}`,
 		"pattern two stars": `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"pattern","pattern":"a*b*"}]}`,
 		"pattern missing":   `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"pattern"}]}`,
 		"unknown format":    `{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f","format":"xml","path":"x"}]}`,
@@ -119,8 +119,8 @@ func TestParseJSON5(t *testing.T) {
   },
   targets: [
     { fact: 'app.version', file: 'package.json', format: 'json', path: 'version', },
-    // marker target with default name
-    { fact: 'app.version', file: 'README.md', format: 'marker', },
+    // inline target
+    { fact: 'app.version', file: 'README.md', format: 'inline', },
   ],
 }`
 	c, err := parse(t, src)
@@ -133,8 +133,8 @@ func TestParseJSON5(t *testing.T) {
 	if got := c.Facts["build.retries"].Num; got != "16" {
 		t.Fatalf("hex number normalized to %q, want 16", got)
 	}
-	if c.Targets[1].MarkerName() != "app.version" {
-		t.Fatalf("default marker name = %q", c.Targets[1].MarkerName())
+	if c.Targets[1].Format != model.FormatInline {
+		t.Fatalf("format = %q", c.Targets[1].Format)
 	}
 }
 
@@ -201,18 +201,6 @@ func TestValidateValueRejectsControlChars(t *testing.T) {
 	}
 }
 
-// TestValidateMarkerClosingToken 验证 marker 目标的事实值不得包含闭合标记。
-func TestValidateMarkerClosingToken(t *testing.T) {
-	c := &config.Config{
-		Version: 1,
-		Facts:   map[string]model.Value{"app.version": model.String("1[/app.version]2")},
-		Targets: []model.Target{{Fact: "app.version", File: "README.md", Format: "marker"}},
-	}
-	if err := config.Validate(c); err == nil {
-		t.Fatal("含 marker 闭合符的事实值应报错")
-	}
-}
-
 // TestLockExclusive 验证配置文件进程锁的互斥与释放。
 func TestLockExclusive(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "facts.json5")
@@ -238,7 +226,7 @@ func TestInlineTargetValidation(t *testing.T) {
 		t.Fatalf("合法 inline 目标被拒绝: %v", err)
 	}
 	bad := []string{
-		// inline 不允许 path/pattern/marker
+		// inline 不允许 path/pattern；旧 marker 字段已移除，出现即未知字段错误
 		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","path":"x"}]}`,
 		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","pattern":"x*"}]}`,
 		`{"version":1,"facts":{"a":"x"},"targets":[{"fact":"a","file":"f.md","format":"inline","marker":"m"}]}`,

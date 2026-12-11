@@ -7,6 +7,6 @@
   "targets": [
     { "fact": "app.apiBase", "file": "config/api.json", "format": "json", "path": "base" },
     { "fact": "app.version", "file": "package.json", "format": "json", "path": "version" },
-    { "fact": "app.version", "file": "README.md", "format": "marker" }
+    { "fact": "app.version", "file": "README.md", "format": "inline" }
   ]
 }

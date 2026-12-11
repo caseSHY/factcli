@@ -25,7 +25,7 @@ func (e *engine) isTampered(content []byte, spans []model.Span, t model.Target) 
 	if err != nil || len(baseSpans) != len(spans) {
 		return true
 	}
-	trim := t.Format == model.FormatMarker
+	trim := t.Format == model.FormatInline
 	for i := range spans {
 		cur := tokenKey(content[spans[i].Start:spans[i].End], t.EncodeKind(), trim)
 		base := tokenKey(baseline[baseSpans[i].Start:baseSpans[i].End], t.EncodeKind(), trim)
@@ -207,7 +207,7 @@ func hexVal(ch byte) int {
 // tokenKey 把原始 token 规范化为可比较的 key，用于与 HEAD 基线比较。
 //
 // JSON 编码下字符串解码后带 "s:" 前缀、数字化为有理数带 "n:" 前缀，
-// 其余字面量带 "l:"；raw 编码则保留原始字节（marker 值先 trim），
+// 其余字面量带 "l:"；raw 编码则保留原始字节（inline 值先 trim），
 // 这样等价写法（如不同引号、1e2 与 100）不会被误判为人工修改。
 func tokenKey(raw []byte, encode string, trim bool) string {
 	s := bytes.TrimSpace(raw)

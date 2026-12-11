@@ -72,6 +72,24 @@
 ### Notes
 - 本次按用户要求替换“绝大多数标记”；未删除 marker 能力，保证旧仓库无需强制迁移。
 
+## [0.0.9.a] - 2026-12-11
+
+### BREAKING
+- **移除 marker 旧格式**：删除 `marker` 定位器、`targets[].marker` 字段、`--marker` 参数
+  与 marker 相关文档/测试。含 `format: "marker"` 或 `marker` 字段的旧配置现在直接
+  `E_CONFIG`，不做兼容回退；请迁移为 inline（推荐）、json/json5 或 pattern。
+- `attach --append` 仅支持 inline；不再生成 `<!--[name]-->...<!--[/name]-->` 旧标记。
+- 测试夹具中的 marker 用例已迁移为 inline（`check_ambiguous_inline`、`check_missing`、
+  `get_drift`、`list_files`、`detach_keeps_file`、`unset_cascade`、`attach_keeps_comments`），
+  删除冗余 `sync_marker_multi`。
+
+### Changed
+- `describe --json` 的 `formats` 现为 `json/json5/pattern/inline`；JSON Schema 同步删除 marker 字段。
+- README / README.en / 用户手册 / 架构文档移除 marker 说明；用户手册增加 0.0.9.a 迁移说明。
+
+### Notes
+- 依项目兼容性策略执行破坏性升级；0.0.8.a 的“inline 默认 + marker 兼容”过渡结束。
+
 ## [Unreleased]
 
 ### Chore

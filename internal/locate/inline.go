@@ -14,7 +14,7 @@ const InlinePrefix = "{facts."
 
 // inlineLocator 定位形如 {facts.<fact-key>:<value>} 的自描述标记。
 //
-// 与 marker 不同，内联标记自带事实 key，不要求位于注释中，适合 Markdown、
+// 内联标记自带事实 key，不要求位于注释中，适合 Markdown、
 // 代码、配置等任意文本；同一 fact 可出现多次且共享一个 Slot（全部必须一致）。
 type inlineLocator struct{}
 
@@ -60,7 +60,7 @@ func AppendInlineLine(file, fact, raw string) ([]byte, error) {
 		return nil, errs.New(errs.EFormat, "inline 标记不能直接追加到 %s；请在字符串值中手写标记", file)
 	}
 	token := "{" + InlinePrefix[1:] + fact + ":" + raw + "}"
-	style, err := markerStyleFor(file)
+	style, err := commentStyleFor(file)
 	if err != nil {
 		// 无注释表约定的文本文件：直接写裸标记行。
 		return []byte(token), nil
@@ -69,4 +69,16 @@ func AppendInlineLine(file, fact, raw string) ([]byte, error) {
 		return []byte("<!-- " + token + " -->"), nil
 	}
 	return []byte(style.line + " " + token), nil
+}
+
+// trimSpan 去掉值区间首尾空白，返回收紧后的 Span。
+func trimSpan(c []byte, start, end int) model.Span {
+	isSpace := func(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
+	for start < end && isSpace(c[start]) {
+		start++
+	}
+	for end > start && isSpace(c[end-1]) {
+		end--
+	}
+	return model.Span{Start: start, End: end}
 }

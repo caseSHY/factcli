@@ -1,7 +1,7 @@
 // Package locate 把目标解析为文件内的具体字节区间。
 //
 // 本包只负责“定位”：不把文档解析成 AST，也不写文件。命中语义上的歧义
-// （标记不成对、重复 key、通配符多处命中）通过 Error 返回 blocked 原因码，
+// （内联标记未闭合/跨行、重复 key、通配符多处命中）通过 Error 返回 blocked 原因码，
 // 由上层决定如何报告。
 package locate
 
@@ -51,8 +51,6 @@ func Locate(content []byte, target model.Target) ([]model.Span, error) {
 	switch target.Format {
 	case model.FormatJSON, model.FormatJSON5:
 		return jsonLocator{}.Locate(content, target)
-	case model.FormatMarker:
-		return markerLocator{}.Locate(content, target)
 	case model.FormatPattern:
 		return patternLocator{}.Locate(content, target)
 	case model.FormatInline:

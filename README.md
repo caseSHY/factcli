@@ -21,7 +21,7 @@
 - **只读默认**：只有 `sync` 写目标文件；维护命令只改事实文件。
 - **零依赖**：Go 1.22+，仅标准库；单一静态二进制，无常驻进程、无缓存、无网络。
 
-版本：`0.0.8.a`（版本策略见下）。
+版本：`0.0.9.a`（版本策略见下）。
 
 ---
 
@@ -35,7 +35,7 @@
 ```sh
 make build                 # 产物 dist/facts
 # 或
-go build -trimpath -ldflags "-s -w -X main.version=0.0.8.a" -o dist/facts ./cmd/facts
+go build -trimpath -ldflags "-s -w -X main.version=0.0.9.a" -o dist/facts ./cmd/facts
 ```
 
 跨平台交叉编译（全部 `CGO_ENABLED=0`，静态单文件）：
@@ -151,8 +151,8 @@ facts get     <key> [--json]
 facts list    [--files] [--json]
 facts set     <key>=<value> [--type string|number|boolean] [--dry-run] [--json]
 facts unset   <key> [--cascade] [--dry-run] [--json]
-facts attach  <file> --fact <key> [--format json|json5|inline|marker|pattern|auto]
-              [--path …] [--pattern …] [--marker …] [--replace] [--append] [--sync]
+facts attach  <file> --fact <key> [--format json|json5|inline|pattern|auto]
+              [--path …] [--pattern …] [--replace] [--append] [--sync]
               [--dry-run] [--json]
 facts detach  <file> [--fact <key>] [--dry-run] [--json]
 facts describe [--json]
@@ -164,7 +164,6 @@ facts describe [--json]
 |---|---|---|
 | JSON/JSON5 路径 | `package.json`、`app.json5`、`element/*.json` | `version`、`app.versionName`、`string[api_base].value` |
 | 内联事实标记（默认推荐） | 任意文本（Markdown/代码/配置） | `{facts.app.version:2.4.0}`、`{facts.color.mainColor:#007AFF}` |
-| 注释标记（兼容） | Markdown、代码、`Dockerfile`、`Makefile` 等 | `<!--[app.version]-->2.4.0<!--[/app.version]-->` |
 | 单星通配符 | 无结构、无注释的纯文本 | `APP_VERSION=*`、`Copyright (c) *` |
 
 一个 Target 只用一种方式；定位必须唯一，歧义即 `blocked`。
@@ -194,7 +193,7 @@ facts describe [--json]
 `check` / `sync`（单行紧凑 JSON）：
 
 ```json
-{"schema":1,"tool":"facts","version":"0.0.8.a","command":"check","ok":false,
+{"schema":1,"tool":"facts","version":"0.0.9.a","command":"check","ok":false,
  "summary":{"ok":1,"drift":2,"blocked":1},
  "slots":[
   {"id":"package.json#version","state":"drift","fact":"app.version","file":"package.json",
@@ -245,7 +244,6 @@ make verify     # 校验 describe --json 版本与 ldflags 注入一致
 | 完整判定 `BenchmarkCheck`（50 文件 / 500 Slot） | ≈ 1.58 ms/op，351 KB/op，3.6k allocs/op |
 | 配置加载 `BenchmarkConfigLoad`（500 Target） | ≈ 0.76 ms/op，580 KB/op，6.1k allocs/op（含重复 key 检查） |
 | JSON 路径定位（1 MiB） | ≈ 0.95 ms，约 1.1 GB/s，2 次分配 |
-| marker 定位（8 KiB） | ≈ 277 ns |
 | pattern 最坏情况（1 MiB 大量前缀、无 suffix） | ≈ 15 µs（O(n) 扫描） |
 | CLI `facts check --json`（含进程启动，500 Slot） | ≈ 6.5 ms |
 | CLI `facts describe --json` | ≈ 3.9 ms |
@@ -282,7 +280,7 @@ internal/
   config/           事实文件解析（JSON5）、校验、规范形写回
   json5/            JSON5 引擎：扫描、遍历、归一化（定位与配置共用）
   model/            Fact / Target / Slot / Span / State
-  locate/           json.go · marker.go · pattern.go · inline.go
+  locate/           json.go · pattern.go · inline.go · comment.go
   check/            统一状态判定与保护清单
   write/            区间拼接 + fsync/rename 原子写
   report/           text / JSON 渲染
@@ -297,13 +295,16 @@ facts.json5         本仓库自身的文档事实（版本号等，dogfooding�
 
 ## 版本策略
 
-版本号形如 `0.0.x.a`（当前 `0.0.8.a`）。发布后**只允许修改 `x` 位的数字**
+版本号形如 `0.0.x.a`（当前 `0.0.9.a`）。发布后**只允许修改 `x` 位的数字**
 （例如 `0.0.1.a` → `0.0.2.a`，每次只增大 x 位）。
 
 `facts describe --json` 的 `version` 与 `-ldflags -X main.version` 注入值一致；
 发布 tag 与二进制注入版本相同。版本号权威事实是本仓库根目录 `facts.json5` 的
 `project.version`，由 `facts sync` 写入 `internal/version/version.go` 与文档；
 升版流程见 [CONTRIBUTING.md](CONTRIBUTING.md#版本号)。
+
+**兼容性策略**：除非明确声明兼容性要求，本项目按破坏性升级处理；破坏性变更记入
+[CHANGELOG.md](CHANGELOG.md)，不保留旧语法回退（例如 0.0.9.a 移除了 marker 定位器）。
 
 ## 文档
 

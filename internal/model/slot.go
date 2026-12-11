@@ -19,7 +19,7 @@ type Slot struct {
 	Target Target
 	// State 是判定结果。
 	State State
-	// Spans 是命中的字节区间；marker/pattern 可能命中多处。
+	// Spans 是命中的字节区间；inline/pattern 可能命中多处。
 	Spans []Span
 	// From 是目标文件中的当前取值（报告里取第一个命中区间）。
 	From string

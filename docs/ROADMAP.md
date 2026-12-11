@@ -6,6 +6,11 @@
 
 版本号形如 `0.0.x.a`，每完成一组改动提升一次 `x`。
 
+## 已完成：0.0.9.a（移除 marker 旧格式）
+
+- 破坏性升级：删除 marker 定位器/字段/参数/文档/测试；旧配置 `E_CONFIG`，迁移到 inline。
+- formats 收敛为 json/json5/pattern/inline；schema 同步。
+
 ## 已完成：0.0.8.a（inline 成为默认文本标记）
 
 - 文本文件 `attach` 自动推断 `inline`；`--append` 默认追加注释包裹的 inline 标记；
